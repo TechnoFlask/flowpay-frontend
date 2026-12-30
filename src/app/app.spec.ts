@@ -36,6 +36,10 @@ describe('App', () => {
 
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .match('/api/v1/wallets/me')
+      .forEach((wallet) => wallet.flush(null, { status: 503, statusText: 'not of interest here' }));
     await fixture.whenStable();
     return { page: fixture.nativeElement as HTMLElement, fixture };
   }

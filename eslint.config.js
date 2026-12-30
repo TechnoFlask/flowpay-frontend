@@ -26,7 +26,8 @@ module.exports = defineConfig([
     },
   },
   {
-    // One flat folder per feature. A page never imports from another page.
+    // One flat folder per feature. A page never imports from another page; wallet
+    // and kyc aren't pages, they hold what several pages need.
     files: ['src/app/*/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -34,8 +35,8 @@ module.exports = defineConfig([
         {
           patterns: [
             {
-              regex: String.raw`^\.\./(?!(core|shared)/)`,
-              message: 'Import only from this folder, core or shared.',
+              regex: String.raw`^\.\./(?!(core|shared|wallet|kyc)/)`,
+              message: 'Import only from this folder, core, shared, wallet or kyc.',
             },
           ],
         },

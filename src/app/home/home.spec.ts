@@ -1,0 +1,145 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { WalletService } from '../wallet/wallet-service';
+import { Home } from './home';
+
+const WALLET = '/api/v1/wallets/me';
+const KYC = '/api/v1/kyc/applications/current';
+
+const inr = (amount: string) => ({ amount, currency: 'INR' });
+const wallet = {
+  handle: 'calm.mango.04821@flowpay',
+  status: 'OPEN',
+  mainBalance: inr('1700.00'),
+  disputedBalance: inr('0.00'),
+  limits: { outflow: { limit: inr('10000.00'), remaining: inr('8500.00') } },
+};
+const noWallet = { status: 409, body: { code: 'WALLET_NOT_PROVISIONED' } };
+
+describe('Home', () => {
+  let fixture: ComponentFixture<Home>;
+  let gateway: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    fixture = TestBed.createComponent(Home);
+    gateway = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  });
+
+  // Nothing was asked that the test didn't expect: above all, no KYC when the Wallet failed.
+  afterEach(() => gateway.verify());
+
+  async function answer(url: string, { status = 200, body }: { status?: number; body: object }) {
+    gateway.expectOne(url).flush(body, { status, statusText: 'answer' });
+    // The answer to one question can lead to the next.
+    await Promise.resolve();
+    fixture.detectChanges();
+  }
+
+  async function reload() {
+    TestBed.inject(WalletService).reload();
+    fixture.detectChanges();
+  }
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent;
+
+  it('shows the balance, the handle and what can still be sent', async () => {
+    await answer(WALLET, { body: wallet });
+
+    expect(text()).toContain('₹1,700.00');
+    expect(text()).toContain('calm.mango.04821@flowpay');
+    expect(text()).toContain('₹8,500.00 left of ₹10,000.00');
+    expect(text()).not.toContain('on hold');
+  });
+
+  it.each([
+    { allowed: true, label: 'Copied' },
+    { allowed: false, label: "Couldn't copy" },
+  ])('says "$label" when copying is allowed: $allowed', async ({ allowed, label }) => {
+    const writeText = vi.fn(() => (allowed ? Promise.resolve() : Promise.reject(new Error())));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await answer(WALLET, { body: wallet });
+
+    const button = fixture.nativeElement.querySelector('app-wallet-card button');
+    button.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(button.textContent.trim()).toBe(label);
+    });
+
+    expect(writeText).toHaveBeenCalledWith('calm.mango.04821@flowpay');
+    vi.unstubAllGlobals();
+  });
+
+  it('shows money that a dispute holds back', async () => {
+    await answer(WALLET, { body: { ...wallet, disputedBalance: inr('300.00') } });
+
+    expect(text()).toContain('₹300.00 more is on hold');
+  });
+
+  it.each([
+    ['FROZEN', 'Your wallet is frozen'],
+    ['CLOSED', 'Your wallet is closed'],
+  ])('says when the wallet is %s', async (status, message) => {
+    await answer(WALLET, { body: { ...wallet, status } });
+
+    expect(text()).toContain(message);
+    expect(text()).toContain('₹1,700.00');
+  });
+
+  it.each([
+    { status: 503, body: {} },
+    { status: 500, body: { code: 'INTERNAL_ERROR', traceId: 'abc123' } },
+    { status: 409, body: { code: 'SOMETHING_ELSE' } },
+  ])('never asks for KYC after a $status that is not "no wallet"', async (failure) => {
+    await answer(WALLET, failure);
+
+    expect(text()).toContain("couldn't load your wallet");
+    expect(text()).not.toContain('Verify');
+  });
+
+  it('gives the id to quote, and loads again', async () => {
+    await answer(WALLET, { status: 500, body: { traceId: 'abc123' } });
+    expect(text()).toContain('quote abc123');
+
+    fixture.nativeElement.querySelector('app-load-failed button').click();
+    fixture.detectChanges();
+    expect(text()).toContain('Trying again…');
+
+    await answer(WALLET, { body: wallet });
+    expect(text()).toContain('₹1,700.00');
+  });
+
+  it('keeps the last balance when refreshing it fails, and says so', async () => {
+    await answer(WALLET, { body: wallet });
+    reload();
+    expect(text()).toContain('₹1,700.00');
+
+    await answer(WALLET, { status: 503, body: {} });
+
+    expect(text()).toContain('₹1,700.00');
+    expect(text()).toContain('may be out of date');
+  });
+
+  it.each([
+    [{ status: 404, body: { code: 'NOT_FOUND' } }, 'Verify your identity'],
+    [{ body: { status: 'SUBMITTED' } }, "We're checking your details"],
+    [{ body: { status: 'VERIFIED' } }, 'Setting up your wallet'],
+    [{ body: { status: 'REJECTED', rejection: { message: 'Link your PAN.' } } }, 'Link your PAN.'],
+    [
+      { body: { status: 'REJECTED', reviewRequired: true } },
+      'We need to look at your application before you can try again.',
+    ],
+    [
+      { body: { status: 'REJECTED', canResubmitAt: '2026-12-31T10:00:00Z' } },
+      'You can try again after',
+    ],
+    [{ status: 503, body: {} }, "couldn't load your application"],
+  ])('without a wallet, after %o, says "%s"', async (application, message) => {
+    await answer(WALLET, noWallet);
+    await answer(KYC, application);
+
+    expect(text()).toContain(message);
+  });
+});
