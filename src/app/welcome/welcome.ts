@@ -1,0 +1,70 @@
+import { Component } from '@angular/core';
+import { HowItWorks } from './how-it-works';
+import { LivePayment } from './live-payment';
+import { PageFooter } from './page-footer';
+import { StartLinks } from './start-links';
+import { YourHandle } from './your-handle';
+
+/** The public page, for anyone who isn't logged in. */
+@Component({
+  selector: 'app-welcome',
+  imports: [HowItWorks, LivePayment, PageFooter, StartLinks, YourHandle],
+  host: { class: 'block space-y-20 sm:space-y-28' },
+  template: `
+    <section
+      class="mb-14 grid gap-14 overflow-hidden rounded-3xl bg-panel px-6 pt-14 text-on-panel sm:mb-16 sm:px-12 lg:grid-cols-[1.15fr_1fr] lg:gap-8 lg:px-16"
+    >
+      <div class="lg:self-center lg:pb-16">
+        <h1 class="text-5xl leading-none font-bold tracking-tight text-balance sm:text-6xl">
+          Get paid without giving out your number.
+        </h1>
+        <p class="mt-6 max-w-md text-xl opacity-80">
+          Share your FlowPay handle, and watch the money land in your wallet.
+        </p>
+        <app-start-links class="mt-10" />
+      </div>
+      <app-live-payment />
+    </section>
+
+    <app-your-handle id="your-handle" class="scroll-mt-8" />
+
+    <app-how-it-works id="how-it-works" class="scroll-mt-8" />
+
+    <section id="safety" class="grid scroll-mt-8 gap-10 lg:grid-cols-2">
+      <h2 class="max-w-sm text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+        Careful with every rupee
+      </h2>
+      <dl class="space-y-8 text-lg">
+        @for (promise of promises; track promise.title) {
+          <div>
+            <dt class="text-2xl font-semibold">{{ promise.title }}</dt>
+            <dd class="mt-1 text-quiet">{{ promise.text }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+
+    <section class="rounded-3xl bg-panel px-6 py-14 text-on-panel sm:px-12 lg:px-16">
+      <h2 class="text-4xl font-bold tracking-tight sm:text-5xl">Your handle is waiting.</h2>
+      <app-start-links class="mt-8" />
+    </section>
+
+    <app-page-footer />
+  `,
+})
+export class Welcome {
+  protected readonly promises = [
+    {
+      title: 'Tap twice, pay once',
+      text: 'If your connection drops during a payment, trying again never sends it a second time.',
+    },
+    {
+      title: 'No money left hanging',
+      text: "If a top-up can't be added to your wallet, it goes back to your card.",
+    },
+    {
+      title: 'Locked when you walk away',
+      text: "After 10 minutes without activity, you're logged out.",
+    },
+  ];
+}

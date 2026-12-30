@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+/*
+ * Every colour in the app, named by its job: light-dark(<light>, <dark>).
+ * Tailwind makes the classes from these names, such as `bg-page` and `text-quiet`.
+ */
+@theme {
+  --font-sans: 'Anek Latin Variable', system-ui, sans-serif;
+
+  --color-*: initial; /* Only the colours below exist: `bg-blue-500` does nothing. */
+
+  --color-page: light-dark(#f6f1e7, #0d1626);
+  --color-card: light-dark(#fffdf9, #162238);
+  --color-ink: light-dark(#14223b, #f1eadc);
+  --color-quiet: light-dark(#5c6372, #a3abba);
+  --color-button: light-dark(#1b2f55, #ebd9b4);
+  --color-on-button: light-dark(#fffdf9, #14223b);
+
+  /* The three parts of a handle. */
+  --color-word: light-dark(#1d6f6b, #7fc8bf);
+  --color-thing: light-dark(#a4560f, #f0b35c);
+  --color-digits: light-dark(#3f5fa8, #9cb8f0);
+
+  /* The public page's navy panels: navy with sand on it, in light and in dark. */
+  --color-panel: light-dark(#1b2f55, #162238);
+  --color-on-panel: #f1eadc;
+  --color-accent: #ebd9b4;
+  --color-on-accent: #14223b;
+  --color-bezel: #0a1120;
+}
+
+/* color-scheme picks the side of light-dark(). Without a choice, the device decides. */
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-button;
+  }
+}
