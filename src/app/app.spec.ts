@@ -1,8 +1,10 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { loginInterceptor } from './core/login-interceptor';
 import { Session } from './core/session';
 
 const PUBLIC_PAGE = 'Get paid without giving out your number.';
@@ -12,15 +14,24 @@ describe('App', () => {
   /** Opens the app at a url. `meStatus` is the gateway's answer about who is logged in. */
   async function open(url: string, meStatus: number, roles: string[] = []) {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors([loginInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     const loading = TestBed.inject(Session).load();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/v1/me')
-      .flush(meStatus === 200 ? { displayName: 'Casey Customer', roles } : null, {
-        status: meStatus,
-        statusText: 'answer',
-      });
+      .flush(
+        meStatus === 200
+          ? { displayName: 'Casey Customer', roles, loginEndsAt: '2100-01-01T00:00:00Z' }
+          : null,
+        {
+          status: meStatus,
+          statusText: 'answer',
+        },
+      );
     await loading;
 
     const fixture = TestBed.createComponent(App);
@@ -60,6 +71,12 @@ describe('App', () => {
     const { page } = await open('/?login=failed', 401);
 
     expect(page.querySelector('[role=alert]')?.textContent).toContain("didn't go through");
+  });
+
+  it('says when a login ended by itself', async () => {
+    const { page } = await open('/?logged-out', 401);
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain("You've been logged out");
   });
 
   it('says when the gateway gives no answer, and still shows the public page', async () => {

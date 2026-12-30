@@ -1,12 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Session } from './core/session';
+import { LogoutWarning } from './shared/logout-warning';
 import { ThemeSwitch } from './shared/theme-switch';
 
 /** The frame around every page: the top bar, and the page below it. */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, ThemeSwitch],
+  imports: [LogoutWarning, RouterLink, RouterOutlet, ThemeSwitch],
   host: { class: 'mx-auto block max-w-6xl px-5 sm:px-8' },
   template: `
     <header class="flex items-center gap-4 py-4 sm:gap-6">
@@ -29,6 +30,10 @@ import { ThemeSwitch } from './shared/theme-switch';
     <main>
       <router-outlet />
     </main>
+
+    @if (me()) {
+      <app-logout-warning (logOut)="logOut()" />
+    }
   `,
 })
 export class App {

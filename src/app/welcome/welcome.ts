@@ -80,9 +80,14 @@ export class Welcome {
     if (inject(Session).unreachable()) {
       return "We can't reach FlowPay right now. Try again in a minute.";
     }
+    const params = inject(ActivatedRoute).snapshot.queryParamMap;
     // Where the gateway sends the browser after a login that failed.
-    if (inject(ActivatedRoute).snapshot.queryParamMap.get('login') === 'failed') {
+    if (params.get('login') === 'failed') {
       return "That login didn't go through. Please try again.";
+    }
+    // Where Session.leave() goes when a login ended by itself.
+    if (params.has('logged-out')) {
+      return "You've been logged out to keep your account safe.";
     }
     return undefined;
   }
