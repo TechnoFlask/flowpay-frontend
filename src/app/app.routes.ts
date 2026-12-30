@@ -1,7 +1,29 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { Session } from './core/session';
 import { Welcome } from './welcome/welcome';
 
+const isAdmin = () => inject(Session).isAdmin();
+const isLoggedIn = () => inject(Session).me() !== undefined;
+const sendAdminsToTheirPage = () => !isAdmin() || inject(Router).parseUrl('/admin');
+
+/**
+ * The first route that matches wins, and one whose canMatch says no is skipped. So `/` is a different
+ * page for a Customer and a visitor, and `/admin` doesn't exist for anyone but an admin.
+ * This only decides what to show: the gateway refuses the data itself.
+ */
 export const routes: Routes = [
-  { path: '', component: Welcome },
+  {
+    path: 'admin',
+    canMatch: [isAdmin],
+    loadComponent: () => import('./admin/admin').then((file) => file.Admin),
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [isLoggedIn, sendAdminsToTheirPage],
+    loadComponent: () => import('./home/home').then((file) => file.Home),
+  },
+  { path: '', pathMatch: 'full', component: Welcome },
   { path: '**', redirectTo: '' },
 ];

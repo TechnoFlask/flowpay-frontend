@@ -1,17 +1,83 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
+import { Router, provideRouter } from '@angular/router';
+import { App } from './app';
 import { routes } from './app.routes';
+import { Session } from './core/session';
 
-describe('routes', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter(routes)] }));
+const PUBLIC_PAGE = 'Get paid without giving out your number.';
+const HOME = 'Hello, Casey Customer';
 
-  it.each(['/', '/no-such-page'])('shows the public page at %s', async (url) => {
-    const page = (await RouterTestingHarness.create(url)).routeNativeElement!;
+describe('App', () => {
+  /** Opens the app at a url. `meStatus` is the gateway's answer about who is logged in. */
+  async function open(url: string, meStatus: number, roles: string[] = []) {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClientTesting()],
+    });
+    const loading = TestBed.inject(Session).load();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/me')
+      .flush(meStatus === 200 ? { displayName: 'Casey Customer', roles } : null, {
+        status: meStatus,
+        statusText: 'answer',
+      });
+    await loading;
 
-    expect(page.querySelector('h1')?.textContent).toContain(
-      'Get paid without giving out your number.',
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl(url);
+    await fixture.whenStable();
+    return { page: fixture.nativeElement as HTMLElement, fixture };
+  }
+
+  it.each([
+    { who: 'a visitor', url: '/', status: 401, roles: [], title: PUBLIC_PAGE, endsAt: '/' },
+    { who: 'a visitor', url: '/admin', status: 401, roles: [], title: PUBLIC_PAGE, endsAt: '/' },
+    { who: 'a Customer', url: '/', status: 200, roles: [], title: HOME, endsAt: '/' },
+    { who: 'a Customer', url: '/admin', status: 200, roles: [], title: HOME, endsAt: '/' },
+    { who: 'ops', url: '/admin', status: 200, roles: ['ops'], title: HOME, endsAt: '/' },
+    { who: 'an admin', url: '/', status: 200, roles: ['admin'], title: 'Admin', endsAt: '/admin' },
+    { who: 'a Customer', url: '/no-page', status: 200, roles: [], title: HOME, endsAt: '/' },
+  ])('sends $who from $url to $endsAt', async ({ url, status, roles, title, endsAt }) => {
+    const { page } = await open(url, status, roles);
+
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe(title);
+    expect(TestBed.inject(Router).url).toBe(endsAt);
+  });
+
+  it('offers a visitor sign-up and login, and no logout', async () => {
+    const { page } = await open('/', 401);
+
+    const links = [...page.querySelectorAll('app-start-links a')].map((a) =>
+      a.getAttribute('href'),
     );
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/oauth2/authorization/keycloak');
+    expect(links).toContain('/oauth2/authorization/keycloak');
+    expect(links).toContain('/oauth2/authorization/keycloak?sign-up');
+    expect(page.querySelector('header')?.textContent).not.toContain('Log out');
+    expect(page.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('says when a login failed', async () => {
+    const { page } = await open('/?login=failed', 401);
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain("didn't go through");
+  });
+
+  it('says when the gateway gives no answer, and still shows the public page', async () => {
+    const { page } = await open('/', 503);
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain("can't reach FlowPay");
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe(PUBLIC_PAGE);
+  });
+
+  it('says when logging out failed', async () => {
+    const { page, fixture } = await open('/', 200);
+
+    page.querySelector<HTMLButtonElement>('header button')!.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/logout')
+      .flush(null, { status: 503, statusText: 'down' });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain("You're still logged in");
   });
 });

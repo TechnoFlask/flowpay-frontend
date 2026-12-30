@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { Session } from '../core/session';
 import { HowItWorks } from './how-it-works';
 import { LivePayment } from './live-payment';
 import { PageFooter } from './page-footer';
@@ -11,6 +13,10 @@ import { YourHandle } from './your-handle';
   imports: [HowItWorks, LivePayment, PageFooter, StartLinks, YourHandle],
   host: { class: 'block space-y-20 sm:space-y-28' },
   template: `
+    @if (problem) {
+      <p role="alert" class="mb-4 rounded-xl bg-card px-5 py-4">{{ problem }}</p>
+    }
+
     <section
       class="mb-14 grid gap-14 overflow-hidden rounded-3xl bg-panel px-6 pt-14 text-on-panel sm:mb-16 sm:px-12 lg:grid-cols-[1.15fr_1fr] lg:gap-8 lg:px-16"
     >
@@ -53,6 +59,8 @@ import { YourHandle } from './your-handle';
   `,
 })
 export class Welcome {
+  protected readonly problem = this.findProblem();
+
   protected readonly promises = [
     {
       title: 'Tap twice, pay once',
@@ -67,4 +75,15 @@ export class Welcome {
       text: "After 10 minutes without activity, you're logged out.",
     },
   ];
+
+  private findProblem(): string | undefined {
+    if (inject(Session).unreachable()) {
+      return "We can't reach FlowPay right now. Try again in a minute.";
+    }
+    // Where the gateway sends the browser after a login that failed.
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('login') === 'failed') {
+      return "That login didn't go through. Please try again.";
+    }
+    return undefined;
+  }
 }

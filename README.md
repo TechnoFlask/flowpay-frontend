@@ -13,7 +13,7 @@ npm ci
 npm start
 ```
 
-Then open <http://localhost:4200>.
+Then open <http://localhost:4200>. The public page works on its own. To log in, start Keycloak and `gateway-service` from the [backend repository](https://github.com/TechnoFlask/flowpay) first: `proxy.conf.json` sends API calls and logins to the gateway on port 8080.
 
 ## Check it
 
@@ -30,8 +30,10 @@ Everything is in `src/app`, with one folder per feature.
 
 | Folder | What it holds |
 |---|---|
-| `core` | What the whole app shares and nobody sees, such as the theme choice |
+| `core` | What the whole app shares and nobody sees, such as who is logged in |
 | `shared` | Small visual parts used on several pages |
 | `welcome` | The public page |
+| `home` | The Customer's home |
+| `admin` | The admins' page |
 
 A feature imports only from `core`, `shared` and its own folder; `npm run lint` fails otherwise. All colours are in `src/styles.css`, each named by its job, with its light and dark value side by side.

@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { Session } from './core/session';
 import { ThemeSwitch } from './shared/theme-switch';
 
 /** The frame around every page: the top bar, and the page below it. */
@@ -8,14 +9,40 @@ import { ThemeSwitch } from './shared/theme-switch';
   imports: [RouterLink, RouterOutlet, ThemeSwitch],
   host: { class: 'mx-auto block max-w-6xl px-5 sm:px-8' },
   template: `
-    <header class="flex items-center justify-between py-4">
-      <a routerLink="/" class="text-xl font-bold tracking-tight">FlowPay</a>
+    <header class="flex items-center gap-4 py-4 sm:gap-6">
+      <a routerLink="/" class="mr-auto text-xl font-bold tracking-tight">FlowPay</a>
+      @if (me(); as me) {
+        <span class="hidden text-quiet sm:inline">{{ me.displayName }}</span>
+        <button type="button" class="cursor-pointer font-medium hover:underline" (click)="logOut()">
+          Log out
+        </button>
+      }
       <app-theme-switch />
     </header>
+
+    @if (logOutFailed()) {
+      <p role="alert" class="mb-4 rounded-xl bg-card px-5 py-4">
+        You're still logged in: we couldn't reach FlowPay. Try logging out again.
+      </p>
+    }
 
     <main>
       <router-outlet />
     </main>
   `,
 })
-export class App {}
+export class App {
+  private readonly session = inject(Session);
+
+  protected readonly me = this.session.me;
+  protected readonly logOutFailed = signal(false);
+
+  protected async logOut(): Promise<void> {
+    this.logOutFailed.set(false);
+    try {
+      await this.session.logOut();
+    } catch {
+      this.logOutFailed.set(true);
+    }
+  }
+}
