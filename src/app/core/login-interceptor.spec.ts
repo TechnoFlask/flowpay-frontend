@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { loginInterceptor } from './login-interceptor';
+import { IN_BACKGROUND, loginInterceptor } from './login-interceptor';
 import { Session } from './session';
 
 describe('loginInterceptor', () => {
@@ -61,5 +61,12 @@ describe('loginInterceptor', () => {
 
     expect(session.lastUsed() > 0).toBe(used);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('does not count what the app loads by itself', async () => {
+    TestBed.inject(HttpClient).get('/api/v1/wallets/me', { headers: IN_BACKGROUND }).subscribe();
+    gateway.expectOne('/api/v1/wallets/me').flush({});
+
+    expect(session.lastUsed()).toBe(0);
   });
 });

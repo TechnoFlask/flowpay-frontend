@@ -2,8 +2,10 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { NEVER } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { LiveChanges } from './core/live-changes';
 import { loginInterceptor } from './core/login-interceptor';
 import { Session } from './core/session';
 
@@ -18,6 +20,7 @@ describe('App', () => {
         provideRouter(routes),
         provideHttpClient(withInterceptors([loginInterceptor])),
         provideHttpClientTesting(),
+        { provide: LiveChanges, useValue: { changes: NEVER } },
       ],
     });
     const loading = TestBed.inject(Session).load();

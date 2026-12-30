@@ -38,7 +38,7 @@ import { WalletCard } from './wallet-card';
         [retrying]="wallet.loading"
         (retry)="wallets.reload()"
       />
-    } @else if (wallet.state === 'none' && application.state === 'failed') {
+    } @else if (wallet.state === 'none' && application.state === 'failed' && !application.value) {
       <app-load-failed
         what="your application"
         [traceId]="application.traceId"

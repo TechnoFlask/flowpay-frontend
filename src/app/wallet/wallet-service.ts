@@ -1,6 +1,9 @@
 import { httpResource } from '@angular/common/http';
-import { Service } from '@angular/core';
+import { Service, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { latest, problemCode } from '../core/latest';
+import { LiveChanges } from '../core/live-changes';
+import { IN_BACKGROUND } from '../core/login-interceptor';
 import { Money } from '../shared/rupees';
 
 export interface Wallet {
@@ -19,13 +22,22 @@ export interface Wallet {
  */
 @Service()
 export class WalletService {
-  private readonly resource = httpResource<Wallet>(() => '/api/v1/wallets/me');
+  private readonly resource = httpResource<Wallet>(() => ({
+    url: '/api/v1/wallets/me',
+    headers: IN_BACKGROUND,
+  }));
 
   /** Only this code means "no Wallet yet". Anything else is a failure, never a reason to ask for KYC. */
   readonly wallet = latest(
     this.resource,
     (error) => problemCode(error) === 'WALLET_NOT_PROVISIONED',
   );
+
+  constructor() {
+    inject(LiveChanges)
+      .changes.pipe(takeUntilDestroyed())
+      .subscribe(() => this.reload());
+  }
 
   reload(): void {
     this.resource.reload();

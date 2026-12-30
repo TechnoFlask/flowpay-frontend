@@ -1,5 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { LiveChanges } from '../core/live-changes';
 import { WalletService } from '../wallet/wallet-service';
 import { Home } from './home';
 
@@ -16,12 +18,18 @@ const wallet = {
 };
 const noWallet = { status: 409, body: { code: 'WALLET_NOT_PROVISIONED' } };
 
+const rejectedUntil = (canResubmitAt: string) => ({ status: 'REJECTED', canResubmitAt });
+
 describe('Home', () => {
   let fixture: ComponentFixture<Home>;
   let gateway: HttpTestingController;
+  let changes: Subject<void>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    changes = new Subject();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), { provide: LiveChanges, useValue: { changes } }],
+    });
     fixture = TestBed.createComponent(Home);
     gateway = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
@@ -132,7 +140,7 @@ describe('Home', () => {
       'We need to look at your application before you can try again.',
     ],
     [
-      { body: { status: 'REJECTED', canResubmitAt: '2026-12-31T10:00:00Z' } },
+      { body: { status: 'REJECTED', canResubmitAt: '2999-01-01T00:00:00Z' } },
       'You can try again after',
     ],
     [{ status: 503, body: {} }, "couldn't load your application"],
@@ -141,5 +149,99 @@ describe('Home', () => {
     await answer(KYC, application);
 
     expect(text()).toContain(message);
+  });
+
+  it.each([
+    ['never applied', { status: 404, body: {} }, true],
+    ['being checked', { body: { status: 'SUBMITTED' } }, false],
+    ['verified', { body: { status: 'VERIFIED' } }, false],
+    ['rejected, no wait', { body: { status: 'REJECTED' } }, true],
+    ['rejected, wait over', { body: rejectedUntil('2000-01-01T00:00:00Z') }, true],
+    ['rejected, must wait', { body: rejectedUntil('2999-01-01T00:00:00Z') }, false],
+    ['needs a review', { body: { status: 'REJECTED', reviewRequired: true } }, false],
+  ])('%s: offers the KYC form or not', async (_, application, offered) => {
+    await answer(WALLET, noWallet);
+    await answer(KYC, application);
+
+    expect(fixture.nativeElement.querySelector('app-kyc-form') !== null).toBe(offered);
+  });
+
+  describe('when something changes', () => {
+    async function change() {
+      changes.next();
+      fixture.detectChanges();
+    }
+
+    it('shows the new balance', async () => {
+      await answer(WALLET, { body: wallet });
+      await change();
+      await answer(WALLET, { body: { ...wallet, mainBalance: inr('1900.00') } });
+
+      expect(text()).toContain('₹1,900.00');
+    });
+
+    it('goes from checking to the wallet without a refresh', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { body: { status: 'SUBMITTED' } });
+
+      await change();
+      await answer(KYC, { body: { status: 'VERIFIED' } });
+      await answer(WALLET, noWallet);
+      expect(text()).toContain('Setting up your wallet');
+
+      await change();
+      await answer(KYC, { body: { status: 'VERIFIED' } });
+      await answer(WALLET, { body: wallet });
+      expect(text()).toContain('₹1,700.00');
+    });
+
+    it('keeps a half-filled KYC form when loading again fails', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { status: 404, body: {} });
+      const input = fixture.nativeElement.querySelector('#legalName');
+
+      await change();
+      await answer(KYC, { status: 503, body: {} });
+      await answer(WALLET, { status: 503, body: {} });
+
+      expect(fixture.nativeElement.querySelector('#legalName')).toBe(input);
+    });
+
+    it('loads in the background, so it never keeps a login alive', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { body: { status: 'SUBMITTED' } });
+      await change();
+
+      for (const url of [WALLET, KYC]) {
+        expect(gateway.expectOne(url).request.headers.has('X-Background')).toBe(true);
+      }
+    });
+  });
+
+  describe('without any live event', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('checks every 30 seconds while waiting, and stops when there is a wallet', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { body: { status: 'SUBMITTED' } });
+
+      vi.advanceTimersByTime(30_000);
+      fixture.detectChanges();
+      await answer(KYC, { body: { status: 'VERIFIED' } });
+      await answer(WALLET, { body: wallet });
+
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(text()).toContain('₹1,700.00');
+    });
+
+    it('does not check while there is nothing to wait for', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { status: 404, body: {} });
+
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+    });
   });
 });

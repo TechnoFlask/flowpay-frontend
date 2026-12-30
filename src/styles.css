@@ -16,6 +16,8 @@
   --color-button: light-dark(#1b2f55, #ebd9b4);
   --color-on-button: light-dark(#fffdf9, #14223b);
 
+  --color-danger: light-dark(#b3261e, #ff9d94);
+
   /* The three parts of a handle. */
   --color-word: light-dark(#1d6f6b, #7fc8bf);
   --color-thing: light-dark(#a4560f, #f0b35c);

@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { KycForm } from '../kyc/kyc-form';
 import { KycApplication } from '../kyc/kyc-service';
 
 /** Where someone without a Wallet stands. Without an application, they haven't started yet. */
 @Component({
   selector: 'app-kyc-status',
-  imports: [DatePipe],
+  imports: [DatePipe, KycForm],
   host: { class: 'block rounded-3xl bg-card p-7 sm:p-9' },
   template: `
     @let application = this.application();
@@ -26,9 +27,9 @@ import { KycApplication } from '../kyc/kyc-service';
           <p class="mt-2 text-lg text-quiet">
             We need to look at your application before you can try again.
           </p>
-        } @else if (application?.canResubmitAt; as time) {
+        } @else if (!canApply()) {
           <p class="mt-2 text-lg text-quiet">
-            You can try again after {{ time | date: 'd MMMM, h:mm a' }}.
+            You can try again after {{ application?.canResubmitAt | date: 'd MMMM, h:mm a' }}.
           </p>
         }
       }
@@ -39,8 +40,25 @@ import { KycApplication } from '../kyc/kyc-service';
         </p>
       }
     }
+
+    @if (canApply()) {
+      <app-kyc-form class="mt-6" />
+    }
   `,
 })
 export class KycStatus {
   readonly application = input<KycApplication>();
+
+  protected readonly canApply = computed(() => {
+    const application = this.application();
+    if (!application) {
+      return true;
+    }
+    const { status, reviewRequired, canResubmitAt } = application;
+    return (
+      status === 'REJECTED' &&
+      !reviewRequired &&
+      (!canResubmitAt || new Date(canResubmitAt).getTime() <= Date.now())
+    );
+  });
 }

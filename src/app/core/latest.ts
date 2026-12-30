@@ -31,6 +31,10 @@ export function latest<T>(
         return { state: 'none', loading };
       }
       const before: Latest<T> = previous?.value ?? { state: 'unknown', loading };
+      if (error && before.state === 'none') {
+        // Still the last thing we were told, and someone may be filling in a form that depends on it.
+        return { state: 'none', loading };
+      }
       if (error) {
         return { state: 'failed', value: before.value, traceId: traceIdOf(error), loading };
       }
