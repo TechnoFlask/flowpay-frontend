@@ -366,6 +366,7 @@ describe('Send', () => {
       await click('Check again');
       gateway.expectNone(TRANSFERS);
       expect(page.textContent).toContain('too late to check');
+      expect(page.querySelector('[role=alert] a')?.getAttribute('href')).toBe('/activity');
 
       await click('New payment');
       expect(heading()).toBe('Send money');

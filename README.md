@@ -40,6 +40,7 @@ Everything is in `src/app`, with one folder per feature.
 | `send` | Sending money |
 | `top-up` | Adding money by card |
 | `activity` | Every movement of the Customer's money |
+| `notifications` | The bell, and the note when money arrives |
 | `admin` | The admins' page |
 
 A feature imports only from `core`, `shared`, `wallet`, `kyc` and its own folder; `npm run lint` fails otherwise. All colours are in `src/styles.css`, each named by its job, with its light and dark value side by side.

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { Handle } from '../shared/handle';
+import { justPrinted } from '../shared/just-printed';
 import { Rupees } from '../shared/rupees';
 import { Activity } from './activity-service';
 import { PassbookSlip } from './passbook-slip';
@@ -100,18 +101,7 @@ export class Passbook {
 
   protected readonly days = computed(() => byDay(this.activity()));
 
-  /** Written while the book was open. What was there from the start, or is older, just stands there. */
-  protected readonly justPrinted = linkedSignal<Activity[], Set<string>>({
-    source: this.activity,
-    computation: (now, before) => {
-      if (!before) {
-        return new Set();
-      }
-      const latest = before.source[0]?.occurredAt ?? '';
-      const added = now.filter(({ occurredAt }) => occurredAt > latest).map(({ id }) => id);
-      return new Set([...before.value, ...added]); // The next check mustn't cut a print short.
-    },
-  });
+  protected readonly justPrinted = justPrinted(this.activity);
 
   /** Every row that was ever unfolded, and whether it still is: folding it again keeps its slip. */
   protected readonly slips = signal<ReadonlyMap<string, boolean>>(new Map());

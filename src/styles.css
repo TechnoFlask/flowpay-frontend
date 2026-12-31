@@ -101,7 +101,7 @@
 /* Feeds a slip out from under its row, the torn end first: in small steps, as the rows are printed, and
    back in with one pull. */
 @utility feed {
-  @apply grid grid-rows-[1fr] overflow-hidden;
+  @apply grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] overflow-hidden;
 
   /* The space opens, and the paper comes down with it. */
   & > * {
@@ -228,12 +228,53 @@
   }
 }
 
+/* Hangs from the slot below the top bar that it is printed from. Its paper is fed like a slip. */
+@utility roll {
+  @apply absolute top-full right-0 z-10 w-96 max-w-full drop-shadow-2xl drop-shadow-bezel/50;
+
+  &::before {
+    content: '';
+    @apply relative z-10 -mb-1 block h-2.5 rounded-full bg-bezel opacity-0 transition-opacity duration-200;
+  }
+  &:not([inert])::before {
+    @apply opacity-100;
+  }
+}
+
+@utility roll-paper {
+  @apply torn mx-2.5 bg-accent px-5 pt-6 pb-9 text-on-accent scheme-light;
+}
+
+/* A small paper note in the corner, bound like the passbook. */
+@utility toast-place {
+  @apply pointer-events-none fixed inset-x-5 bottom-5 z-20 grid justify-items-end;
+}
+
+@utility toast {
+  @apply pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-l-md rounded-r-2xl border-l-[0.6rem] border-received bg-accent py-4 pr-4 pl-4 text-on-accent shadow-2xl shadow-bezel/50 [grid-area:1/1] scheme-light;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-in {
+    animation: toast-slide 0.4s ease-out;
+  }
+  .toast-out {
+    animation: toast-slide 0.25s ease-in reverse;
+  }
+}
+
+@keyframes toast-slide {
+  from {
+    transform: translateX(calc(100% + 2rem));
+  }
+}
+
 /* A rubber stamp, never quite straight. Its colour comes from the text. */
 @utility stamp {
   @apply inline-block -rotate-3 rounded-md border-2 border-current px-2 text-base leading-snug font-bold;
 }
 
-/* Written into the passbook while someone is looking at it. */
+/* Written into the passbook, or on the roll, while someone is looking at it. */
 @utility just-printed {
   @media (prefers-reduced-motion: no-preference) {
     animation: print 0.9s steps(24);

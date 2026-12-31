@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Signal, computed, effect, inject } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, expand, reduce } from 'rxjs';
 import { Latest, latest } from '../core/latest';
 import { LiveChanges } from '../core/live-changes';
 import { IN_BACKGROUND } from '../core/login-interceptor';
+import { Page, firstPages } from '../core/pages';
 import { Money } from '../shared/rupees';
 
 /** One movement of money, as the Wallet's owner may see it. */
@@ -23,16 +23,11 @@ export interface Activity {
   fundingId?: string | null;
 }
 
-interface Page {
-  items: Activity[];
-  nextCursor: string | null;
-}
-
 /** Every page shown is loaded again after each change, so small ones would soon meet the rate limit. */
 const PAGE_SIZE = 20;
 
 interface FollowedActivity {
-  activity: Signal<Latest<Page>>;
+  activity: Signal<Latest<Page<Activity>>>;
   /** Not merely checking again what is already shown. */
   isLoadingMore: Signal<boolean>;
   reload: () => void;
@@ -43,26 +38,19 @@ const CHECK_EVERY_MS = 30_000;
 
 /**
  * The newest pages of the Customer's activity, or of one month of it (`2026-03`), kept up to date for as
- * long as the component that calls this exists. It always reads from the top, because a later page never
- * shows what is new.
+ * long as the component that calls this exists.
  */
 export function followActivity(pages: Signal<number>, month?: Signal<string>): FollowedActivity {
   const http = inject(HttpClient);
   const page = (month?: string, cursor?: string) =>
-    http.get<Page>('/api/v1/wallets/me/activity', {
+    http.get<Page<Activity>>('/api/v1/wallets/me/activity', {
       params: { limit: PAGE_SIZE, ...(month && { month }), ...(cursor && { cursor }) },
       headers: IN_BACKGROUND,
     });
 
   const resource = rxResource({
     params: () => ({ count: pages(), month: month?.() }),
-    stream: ({ params: { count, month } }) =>
-      page(month).pipe(
-        expand(({ nextCursor }, index) =>
-          nextCursor && index + 1 < count ? page(month, nextCursor) : EMPTY,
-        ),
-        reduce((all, next) => ({ ...next, items: [...all.items, ...next.items] })),
-      ),
+    stream: ({ params: { count, month } }) => firstPages(count, (cursor) => page(month, cursor)),
   });
   const activity = latest(resource, () => false);
   const isWaiting = computed(() => unfinished(activity().value?.items).length > 0);

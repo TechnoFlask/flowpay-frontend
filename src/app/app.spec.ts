@@ -41,8 +41,8 @@ describe('App', () => {
     await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     TestBed.inject(HttpTestingController)
-      .match('/api/v1/wallets/me')
-      .forEach((wallet) => wallet.flush(null, { status: 503, statusText: 'not of interest here' }));
+      .match(({ url }) => ['/api/v1/wallets/me', '/api/v1/notifications'].includes(url))
+      .forEach((request) => request.flush(null, { status: 503, statusText: 'not of interest' }));
     await fixture.whenStable();
     return { page: fixture.nativeElement as HTMLElement, fixture };
   }
@@ -74,6 +74,16 @@ describe('App', () => {
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
+  it.each([
+    { who: 'a visitor', status: 401, roles: [], hasBell: false },
+    { who: 'a Customer', status: 200, roles: [], hasBell: true },
+    { who: 'an admin', status: 200, roles: ['admin'], hasBell: false },
+  ])('has a bell for $who: $hasBell', async ({ status, roles, hasBell }) => {
+    const { page } = await open('/', status, roles);
+
+    expect(page.querySelector('app-bell') !== null).toBe(hasBell);
+  });
+
   it('says when a login failed', async () => {
     const { page } = await open('/?login=failed', 401);
 
@@ -96,12 +106,14 @@ describe('App', () => {
   it('says when logging out failed', async () => {
     const { page, fixture } = await open('/', 200);
 
-    page.querySelector<HTMLButtonElement>('header button')!.click();
+    [...page.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Log out')!.click();
     TestBed.inject(HttpTestingController)
       .expectOne('/logout')
       .flush(null, { status: 503, statusText: 'down' });
     await fixture.whenStable();
 
-    expect(page.querySelector('[role=alert]')?.textContent).toContain("You're still logged in");
+    expect(page.querySelector('header + [role=alert]')?.textContent).toContain(
+      "You're still logged in",
+    );
   });
 });

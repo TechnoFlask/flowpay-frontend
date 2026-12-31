@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { SendService, Step, mayHavePaid } from './send-service';
@@ -6,7 +7,7 @@ import { SendService, Step, mayHavePaid } from './send-service';
 /** The finished slip: the last look before the money moves. */
 @Component({
   selector: 'app-send-review',
-  imports: [Handle, Rupees],
+  imports: [Handle, RouterLink, Rupees],
   host: { class: 'block' },
   template: `
     @let payment = review().payment;
@@ -56,8 +57,11 @@ import { SendService, Step, mayHavePaid } from './send-service';
               sends it now. It can't be paid twice.
             }
             @case ('too-old') {
-              We never got an answer for this payment, and it's too late to check it here. Ask them
-              if it arrived before you pay again.
+              We never got an answer for this payment, and it's too late to check it here. If it
+              went through, it is
+              <a routerLink="/activity" class="font-semibold underline underline-offset-4"
+                >in your passbook</a
+              >. Look there before you pay again.
             }
           }
         </p>
