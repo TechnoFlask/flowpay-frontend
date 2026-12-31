@@ -85,6 +85,10 @@ export class Welcome {
     if (params.get('login') === 'failed') {
       return "That login didn't go through. Please try again.";
     }
+    // The same while logged in, mostly after the back button. The gateway then ends that login too.
+    if (params.get('login') === 'old-one-ended') {
+      return 'You went back to the login page, so we logged you out to be safe. Please log in again.';
+    }
     // Where Session.leave() goes when a login ended by itself.
     if (params.has('logged-out')) {
       return "You've been logged out to keep your account safe.";
