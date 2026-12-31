@@ -163,6 +163,70 @@
 }
 
 /* What can be done once the slip is gone: on the cover, side by side on any phone. */
+/* The public page's cheque. The same size everywhere, so that one can take another's place. */
+@utility example-cheque {
+  @apply flex h-72 w-full max-w-[27rem] flex-col bg-accent px-6 py-6 text-on-accent scheme-light sm:px-8;
+}
+
+@utility torn-side {
+  mask: radial-gradient(0.3rem at 0 50%, transparent 97%, black) center / 100% 1rem round;
+}
+
+/* The book the cheque comes from: a stub on the left, and the next cheque under this one. */
+@utility open-book {
+  @apply relative w-full max-w-[31rem] self-center justify-self-center rounded-r-xl pl-14 scheme-light lg:justify-self-end;
+  background:
+    linear-gradient(var(--color-panel), var(--color-panel)) 3.4rem 0 / 0.2rem 100% no-repeat,
+    linear-gradient(rgb(20 34 59 / 0.3), rgb(20 34 59 / 0.3)) 5.5rem 45% / 60% 2px no-repeat,
+    linear-gradient(rgb(20 34 59 / 0.3), rgb(20 34 59 / 0.3)) 5.5rem 65% / 45% 2px no-repeat,
+    linear-gradient(rgb(20 34 59 / 0.3), rgb(20 34 59 / 0.3)) 85% 85% / 40% 2px no-repeat,
+    color-mix(in oklab, var(--color-accent), var(--color-on-accent) 14%);
+}
+
+/* One stop of the cheque: a picture and a promise, side by side where there is room. */
+@utility journey-stop {
+  @apply grid scroll-mt-8 grid-cols-[minmax(0,1fr)] items-center gap-x-20 gap-y-10 pt-24 lg:min-h-[85vh] lg:grid-cols-2 lg:px-10 lg:pt-0;
+}
+
+@utility thread {
+  @apply fill-none stroke-thing/70 stroke-2;
+  stroke-dasharray: 8 7;
+}
+
+@utility travelling-cheque {
+  @apply pointer-events-none absolute top-0 left-0 w-[27rem] drop-shadow-xl drop-shadow-bezel/30;
+  transition:
+    scale 0.45s ease-in,
+    opacity 0.45s ease-in;
+
+  /* Into the passbook. */
+  &.landed {
+    @apply scale-25 opacity-0;
+  }
+}
+
+/* A line of the passbook on the public page: its date, and what happened. */
+@utility example-row {
+  @apply grid min-h-17 grid-cols-[3.75rem_minmax(0,1fr)] border-t border-on-accent/20;
+
+  & > p {
+    @apply border-r-2 border-danger/40 py-3 text-center text-2xl leading-none font-bold;
+  }
+  & > p > span {
+    @apply block text-sm;
+  }
+  & > div {
+    @apply flex items-center justify-between gap-3 px-4 text-lg leading-snug;
+  }
+  & > div > :last-child {
+    @apply shrink-0 text-xl font-bold tabular-nums;
+  }
+}
+
+@utility step-picture {
+  @apply flex h-48 items-center;
+}
+
 @utility cover-button {
   @apply flex-1 rounded-xl bg-accent px-2 py-3 text-center text-lg font-semibold whitespace-nowrap text-on-accent outline-accent hover:opacity-90 sm:flex-none sm:px-6;
 }
