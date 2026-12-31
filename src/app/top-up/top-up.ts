@@ -1,8 +1,11 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LoadFailed } from '../shared/load-failed';
+import { Loading } from '../shared/loading';
 import { Rupees } from '../shared/rupees';
 import { YourBalance } from '../wallet/your-balance';
+import { CardForm } from './card-form';
 import { TopUp, TopUpService, followTopUp } from './top-up-service';
 
 /**
@@ -11,7 +14,7 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
  */
 @Component({
   selector: 'app-top-up',
-  imports: [LoadFailed, RouterLink, Rupees, YourBalance],
+  imports: [CardForm, LoadFailed, Loading, RouterLink, Rupees, YourBalance],
   host: { class: 'block pb-10' },
   template: `
     @if (topUp().value; as topUp) {
@@ -25,7 +28,16 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
             <p class="text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl">
               {{ topUp.amount | rupees }}
             </p>
-            <p role="status" class="mt-6 text-xl">{{ story.text }}</p>
+            @if (topUp.state === 'AWAITING_PAYMENT' && topUp.clientSecret && !cardCharged()) {
+              <app-card-form
+                class="mt-6"
+                [clientSecret]="topUp.clientSecret"
+                [amount]="topUp.amount"
+                (charged)="cardCharged.set(true)"
+              />
+            } @else {
+              <p role="status" class="mt-6 text-xl">{{ story.text }}</p>
+            }
             @if (story.quoteId) {
               <p class="mt-4 text-sm break-all opacity-70">
                 If you contact us, quote {{ topUp.id }}
@@ -70,11 +82,7 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
       <!-- It keeps trying by itself. -->
       <app-load-failed class="mx-auto max-w-2xl" what="this top-up" [retrying]="true" />
     } @else {
-      <div
-        role="status"
-        aria-label="Loading"
-        class="h-96 rounded-3xl bg-card motion-safe:animate-pulse"
-      ></div>
+      <app-loading class="h-96" />
     }
   `,
 })
@@ -85,13 +93,24 @@ export class TopUpPage {
   private readonly topUps = inject(TopUpService);
   protected readonly topUp = followTopUp(computed(() => this.id()));
 
+  /** Stripe has charged the card, and our backend may not have heard of it yet. */
+  protected readonly cardCharged = signal(false);
+
+  constructor() {
+    // A bank's own page sends the browser back with the client secret in the address: take it out.
+    const location = inject(Location);
+    location.replaceState(location.path().split('?')[0]);
+  }
+
   protected story({ state, walletDeclineReason }: TopUp): Story {
     const reason = walletDeclineReason ? `${this.topUps.reason(walletDeclineReason)} ` : '';
     switch (state) {
       case 'CREATED':
         return { title: 'One moment', text: 'Getting your card payment ready.' };
       case 'AWAITING_PAYMENT':
-        return { title: 'Pay by card', text: 'Waiting for your card payment.' };
+        return this.cardCharged()
+          ? { title: 'Payment received', text: 'Adding it to your wallet now.' }
+          : { title: 'Pay by card', text: 'Getting your card payment ready.' };
       case 'PAID':
         return { title: 'Payment received', text: 'Adding it to your wallet now.' };
       case 'FUNDED':

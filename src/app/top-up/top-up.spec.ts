@@ -1,8 +1,12 @@
+import { Location } from '@angular/common';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { LiveChanges } from '../core/live-changes';
+import { LOAD_STRIPE } from './stripe';
+import { CardForm } from './card-form';
 import { TopUpPage } from './top-up';
 
 const TOP_UP = '/api/v1/top-ups/top-up-1';
@@ -10,24 +14,32 @@ const WALLET = '/api/v1/wallets/me';
 
 describe('TopUpPage', () => {
   let fixture: ComponentFixture<TopUpPage>;
+  let opened: boolean;
   let gateway: HttpTestingController;
   let changes: Subject<void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     changes = new Subject();
+    opened = false;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
-        provideRouter([]),
         { provide: LiveChanges, useValue: { changes } },
+        // Never loads: the card form has tests of its own.
+        { provide: LOAD_STRIPE, useValue: () => new Promise(() => undefined) },
+        provideRouter([]),
       ],
     });
+  });
+
+  function open() {
+    opened = true;
     fixture = TestBed.createComponent(TopUpPage);
     fixture.componentRef.setInput('id', 'top-up-1');
     gateway = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-  });
+  }
 
   afterEach(() => vi.useRealTimers());
 
@@ -37,6 +49,9 @@ describe('TopUpPage', () => {
   }
 
   async function answer(topUp: object, status = 200) {
+    if (!opened) {
+      open();
+    }
     const body = { id: 'top-up-1', amount: { amount: '500.00', currency: 'INR' }, ...topUp };
     gateway.expectOne(TOP_UP).flush(body, { status, statusText: 'answer' });
     await pass(0);
@@ -46,7 +61,7 @@ describe('TopUpPage', () => {
 
   it.each([
     ['CREATED', 'Getting your card payment ready.'],
-    ['AWAITING_PAYMENT', 'Waiting for your card payment.'],
+    ['AWAITING_PAYMENT', 'Getting your card payment ready.'],
     ['PAID', 'Adding it to your wallet now.'],
     ['REFUNDING', "We're returning the money."],
   ])('%s: says so, and checks every 5 seconds', async (state, message) => {
@@ -87,8 +102,8 @@ describe('TopUpPage', () => {
   });
 
   it('never calls charged money added, until it is', async () => {
-    gateway.match(WALLET);
     await answer({ state: 'PAID' });
+    gateway.match(WALLET);
     expect(text()).toContain('Payment received');
     expect(text()).not.toContain("It's in your wallet.");
     gateway.expectNone(WALLET);
@@ -127,7 +142,44 @@ describe('TopUpPage', () => {
     gateway.expectNone(TOP_UP);
   });
 
+  describe('while it can be paid', () => {
+    const payable = { state: 'AWAITING_PAYMENT', clientSecret: 'secret-1' };
+    const cardForm = () => fixture.debugElement.query(By.directive(CardForm));
+
+    it('shows the card form, and keeps it while checking', async () => {
+      await answer(payable);
+      const form = cardForm().nativeElement;
+      expect(form.textContent).toContain("Don't use a real card.");
+
+      await pass(5);
+      await answer(payable);
+      expect(cardForm().nativeElement).toBe(form);
+    });
+
+    it('says the payment is received once the card is charged, and not that it is added', async () => {
+      await answer(payable);
+      cardForm().componentInstance.charged.emit();
+      fixture.detectChanges();
+
+      expect(cardForm()).toBeNull();
+      expect(text()).toContain('Payment received');
+      expect(text()).not.toContain("It's in your wallet.");
+    });
+
+    it("takes a bank's answer out of the address, and doesn't believe it", async () => {
+      const location = TestBed.inject(Location);
+      location.go(
+        '/top-ups/top-up-1?payment_intent_client_secret=secret-1&redirect_status=succeeded',
+      );
+      await answer(payable);
+
+      expect(location.path()).toBe('/top-ups/top-up-1');
+      expect(cardForm()).not.toBeNull();
+    });
+  });
+
   it('checks in the background, so it never keeps a login alive', () => {
+    open();
     expect(gateway.expectOne(TOP_UP).request.headers.has('X-Background')).toBe(true);
   });
 });

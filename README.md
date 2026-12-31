@@ -15,6 +15,8 @@ npm start
 
 Then open <http://localhost:4200>. The public page works on its own. To log in, start Keycloak and `gateway-service` from the [backend repository](https://github.com/TechnoFlask/flowpay) first: `proxy.conf.json` sends API calls and logins to the gateway on port 8080.
 
+To add money by card, copy `.env.example` to `.env` and put in the publishable key (`pk_test_…`) of your own Stripe account. A `STRIPE_PUBLISHABLE_KEY` set in the shell wins over the file, and the build puts it into the app, so another key needs a new build.
+
 ## Check it
 
 ```sh

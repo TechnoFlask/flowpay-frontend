@@ -15,6 +15,8 @@ export interface TopUp {
   state: TopUpState;
   /** Why the Wallet didn't take the money. */
   walletDeclineReason?: string;
+  /** While it can be paid. */
+  clientSecret?: string;
 }
 
 export type TopUpState =

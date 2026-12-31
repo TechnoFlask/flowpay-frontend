@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Session } from '../core/session';
 import { KycService } from '../kyc/kyc-service';
 import { LoadFailed } from '../shared/load-failed';
+import { Loading } from '../shared/loading';
 import { Rupees } from '../shared/rupees';
 import { UnfinishedPayment } from '../wallet/unfinished-payment';
 import { WalletService } from '../wallet/wallet-service';
@@ -12,7 +13,7 @@ import { WalletCard } from './wallet-card';
 /** The Customer's home: their Wallet, or what still stands between them and one. */
 @Component({
   selector: 'app-home',
-  imports: [KycStatus, LoadFailed, RouterLink, Rupees, WalletCard],
+  imports: [KycStatus, LoadFailed, Loading, RouterLink, Rupees, WalletCard],
   host: { class: 'mx-auto block max-w-2xl py-8 sm:py-12' },
   template: `
     @let wallet = wallets.wallet();
@@ -61,11 +62,7 @@ import { WalletCard } from './wallet-card';
     } @else if (wallet.state === 'none' && application.state !== 'unknown') {
       <app-kyc-status [application]="application.value" />
     } @else {
-      <div
-        role="status"
-        aria-label="Loading"
-        class="h-64 rounded-3xl bg-card motion-safe:animate-pulse"
-      ></div>
+      <app-loading class="h-64" />
     }
   `,
 })
