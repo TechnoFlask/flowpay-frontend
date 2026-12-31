@@ -41,7 +41,9 @@ describe('App', () => {
     await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     TestBed.inject(HttpTestingController)
-      .match(({ url }) => ['/api/v1/wallets/me', '/api/v1/notifications'].includes(url))
+      .match(({ url }) =>
+        ['/api/v1/wallets/me', '/api/v1/notifications', '/api/v1/admin/summary'].includes(url),
+      )
       .forEach((request) => request.flush(null, { status: 503, statusText: 'not of interest' }));
     await fixture.whenStable();
     return { page: fixture.nativeElement as HTMLElement, fixture };
@@ -53,7 +55,14 @@ describe('App', () => {
     { who: 'a Customer', url: '/', status: 200, roles: [], title: HOME, endsAt: '/' },
     { who: 'a Customer', url: '/admin', status: 200, roles: [], title: HOME, endsAt: '/' },
     { who: 'ops', url: '/admin', status: 200, roles: ['ops'], title: HOME, endsAt: '/' },
-    { who: 'an admin', url: '/', status: 200, roles: ['admin'], title: 'Admin', endsAt: '/admin' },
+    {
+      who: 'an admin',
+      url: '/',
+      status: 200,
+      roles: ['admin'],
+      title: 'Daybook',
+      endsAt: '/admin',
+    },
     { who: 'a Customer', url: '/no-page', status: 200, roles: [], title: HOME, endsAt: '/' },
   ])('sends $who from $url to $endsAt', async ({ url, status, roles, title, endsAt }) => {
     const { page } = await open(url, status, roles);

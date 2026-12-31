@@ -144,6 +144,18 @@
   @apply grid size-16 shrink-0 place-items-center rounded-full border-4 border-double border-accent text-3xl font-bold text-accent sm:size-20 sm:text-4xl;
 }
 
+/* A gold-ruled plate stamped on the cover, with its numbers side by side. */
+@utility foil-plate {
+  @apply grid w-full grid-cols-2 divide-x-2 divide-accent/45 rounded-xl border-4 border-double border-accent sm:w-auto;
+
+  & > div {
+    @apply px-4 py-2.5;
+  }
+  & dd {
+    @apply text-3xl leading-tight font-bold text-accent;
+  }
+}
+
 /* Along the top of the pages. More than fit are reached by opening the last one in sight, or by swiping. */
 @utility month-tabs {
   @apply relative flex items-end gap-1 overflow-x-auto pt-2 pl-3 [scrollbar-width:none] motion-safe:scroll-smooth;
@@ -216,6 +228,15 @@
   @media (prefers-reduced-motion: no-preference) {
     transition: 0.8s ease-out;
     transition-property: stroke-dasharray, stroke-dashoffset;
+  }
+}
+
+/* How much, as a stroke of ink under an amount. A very small one can still be seen. */
+@utility ink-bar {
+  @apply mt-1.5 block h-2 min-w-1 rounded-r-sm rounded-l-xs;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: width 0.6s ease-out;
   }
 }
 
