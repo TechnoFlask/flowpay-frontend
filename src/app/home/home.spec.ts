@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { LiveChanges } from '../core/live-changes';
+import { Session } from '../core/session';
+import { Payment, UnfinishedPayment } from '../wallet/unfinished-payment';
 import { WalletService } from '../wallet/wallet-service';
 import { Home } from './home';
 
@@ -33,6 +35,7 @@ describe('Home', () => {
         provideRouter([]),
         provideHttpClientTesting(),
         { provide: LiveChanges, useValue: { changes } },
+        { provide: Session, useValue: { me: () => ({ customerId: 'asha' }) } },
       ],
     });
     fixture = TestBed.createComponent(Home);
@@ -83,6 +86,21 @@ describe('Home', () => {
 
     expect(writeText).toHaveBeenCalledWith('calm.mango.04821@flowpay');
     vi.unstubAllGlobals();
+  });
+
+  it('says which payment has no answer, until it has one', async () => {
+    const unfinished = TestBed.inject(UnfinishedPayment);
+    await answer(WALLET, { body: wallet });
+    expect(text()).not.toContain("We couldn't confirm");
+
+    const payment = { recipientHandle: 'brave.comet.20417@flowpay', ...inr('250') };
+    unfinished.remember(payment as Payment, 'key-1');
+    fixture.detectChanges();
+    expect(text()).toContain("We couldn't confirm ₹250.00 to");
+
+    unfinished.forget();
+    fixture.detectChanges();
+    expect(text()).not.toContain("We couldn't confirm");
   });
 
   it('shows money that a dispute holds back', async () => {

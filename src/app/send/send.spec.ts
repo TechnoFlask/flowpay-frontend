@@ -3,10 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER } from 'rxjs';
 import { LiveChanges } from '../core/live-changes';
+import { Session } from '../core/session';
+import { UnfinishedPayment } from '../wallet/unfinished-payment';
 import { Send } from './send';
 
 const TRANSFERS = '/api/v1/transfers';
 const inr = (amount: string) => ({ amount, currency: 'INR' });
+const sent = { counterpartyHandle: 'calm.mango.04821@flowpay', amount: inr('500.00') };
 
 describe('Send', () => {
   let fixture: ComponentFixture<Send>;
@@ -14,25 +17,42 @@ describe('Send', () => {
   let gateway: HttpTestingController;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: LiveChanges, useValue: { changes: NEVER } },
+        { provide: Session, useValue: { me: () => ({ customerId: 'asha' }) } },
       ],
     });
-    fixture = TestBed.createComponent(Send);
-    page = fixture.nativeElement;
     gateway = TestBed.inject(HttpTestingController);
-    fixture.detectChanges();
-    gateway.expectOne('/api/v1/wallets/me').flush({
-      mainBalance: inr('1700.00'),
-      limits: { outflow: { limit: inr('10000.00'), remaining: inr('8500.00') } },
-    });
+    open();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+
+  function open() {
+    fixture = TestBed.createComponent(Send);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+    gateway.match('/api/v1/wallets/me').forEach((call) =>
+      call.flush({
+        mainBalance: inr('1700.00'),
+        limits: { outflow: { limit: inr('10000.00'), remaining: inr('8500.00') } },
+      }),
+    );
+  }
+
   async function settle() {
-    await new Promise((resolve) => setTimeout(resolve));
+    await pass(0);
+  }
+
+  async function pass(seconds: number) {
+    await vi.advanceTimersByTimeAsync(seconds * 1000);
     fixture.detectChanges();
   }
 
@@ -71,7 +91,7 @@ describe('Send', () => {
     flush: call.flush.bind(call),
   });
 
-  const heading = () => page.querySelector('h1')!.textContent;
+  const heading = () => page.querySelector('h1')!.textContent.trim();
   const valueOf = (id: string) => page.querySelector<HTMLInputElement>(`#${id}`)!.value;
 
   it('shows the balance, and asks for a handle and an amount', async () => {
@@ -206,31 +226,144 @@ describe('Send', () => {
     expect(page.querySelector('#handle-error')!.textContent.trim()).toBe('');
   });
 
-  it.each([
-    [0, null],
-    [500, { code: 'INTERNAL_ERROR' }],
-    [503, null],
-    [404, null],
-    [422, { code: 'IDEMPOTENCY_KEY_REUSED' }],
-  ])('after a %s it does not know: only the same payment can be sent', async (status, body) => {
-    await review();
-    await click('Send');
-    let firstKey: string | null;
-    if (status === 0) {
-      const call = gateway.expectOne(TRANSFERS);
-      firstKey = call.request.headers.get('Idempotency-Key');
-      call.error(new ProgressEvent('error'));
-      await settle();
-    } else {
-      firstKey = await answer(status, body);
+  describe('without an answer', () => {
+    const noAnswer = () => answer(503, { code: 'SERVICE_UNAVAILABLE' });
+
+    async function giveUp() {
+      const keys = [await noAnswer()];
+      for (const seconds of [2, 4, 8]) {
+        await pass(seconds);
+        keys.push(await noAnswer());
+      }
+      return new Set(keys);
     }
 
-    expect(page.textContent).toContain('It may have gone through.');
-    expect(button('Change')).toBeUndefined();
+    it('sends the same payment again after 2, 4 and 8 seconds, and then stops', async () => {
+      await review();
+      await click('Send');
+      const keys = [await noAnswer()];
+      expect(heading()).toBe('Processing');
+      expect(button('Checking…')!.disabled).toBe(true);
+      expect(button('Change')).toBeUndefined();
 
-    await click('Send again');
-    expect(await answer(429, { code: 'TOO_MANY_REQUESTS' })).toBe(firstKey);
-    expect(page.textContent).toContain('It may have gone through.');
+      for (const seconds of [2, 4, 8]) {
+        await pass(seconds - 0.001);
+        gateway.expectNone(TRANSFERS);
+        await pass(0.001);
+        keys.push(await noAnswer());
+      }
+
+      expect(new Set(keys).size).toBe(1);
+      expect(page.textContent).toContain('It may have gone through.');
+      await pass(600);
+      gateway.expectNone(TRANSFERS);
+    });
+
+    it('is done when a later try is answered', async () => {
+      await review();
+      await click('Send');
+      await noAnswer();
+      await pass(2);
+      await answer(201, sent);
+
+      expect(heading()).toBe('Sent');
+      expect(TestBed.inject(UnfinishedPayment).current()).toBeUndefined();
+    });
+
+    it('sends again when the connection breaks', async () => {
+      await review();
+      await click('Send');
+      gateway.expectOne(TRANSFERS).error(new ProgressEvent('error'));
+      await pass(2);
+
+      gateway.expectOne(TRANSFERS);
+    });
+
+    it('checks again with the same key', async () => {
+      await review();
+      await click('Send');
+      const keys = await giveUp();
+
+      await click('Check again');
+      expect(heading()).toBe('Processing');
+      expect(keys).toContain(await answer(201, sent));
+      expect(heading()).toBe('Sent');
+    });
+
+    it('does not take a 429 for "not sent" once it may have been paid', async () => {
+      await review();
+      await click('Send');
+      await noAnswer();
+      await pass(2);
+      await answer(429, { code: 'TOO_MANY_REQUESTS' });
+
+      expect(page.textContent).toContain('It may have gone through.');
+      expect(button('Change')).toBeUndefined();
+    });
+
+    it.each([
+      [404, null],
+      [422, { code: 'IDEMPOTENCY_KEY_REUSED' }],
+      [422, {}],
+    ])('does not send again by itself after a %s it does not know', async (status, body) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await review();
+      await click('Send');
+      const key = await answer(status, body);
+      await pass(60);
+      gateway.expectNone(TRANSFERS);
+      expect(button('Change')).toBeUndefined();
+
+      await click('Check again');
+      expect(await answer(201, sent)).toBe(key);
+    });
+
+    it('stops when the page is left, and offers the payment when it is opened again', async () => {
+      await review();
+      await click('Send');
+      const key = await noAnswer();
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(60_000);
+      gateway.expectNone(TRANSFERS);
+
+      open();
+      await settle();
+      expect(page.textContent).toContain('₹500.00');
+      gateway.expectNone(TRANSFERS);
+      await click('Check and finish');
+      expect(await answer(201, sent)).toBe(key);
+    });
+
+    it('goes back to the filled-in form when a payment left behind is refused', async () => {
+      await review();
+      await click('Send');
+      await noAnswer();
+      fixture.destroy();
+      open();
+
+      await click('Check and finish');
+      await answer(422, { code: 'WALLET_INSUFFICIENT_MAIN_BALANCE' });
+
+      expect(page.textContent).toContain("You don't have enough money for this.");
+      expect(valueOf('recipientHandle')).toBe('calm.mango.04821');
+      expect(valueOf('amount')).toBe('500');
+      expect(valueOf('note')).toBe('Lunch');
+    });
+
+    it('never sends a payment again after 12 hours', async () => {
+      await review();
+      await click('Send');
+      await giveUp();
+      vi.setSystemTime(Date.now() + 12 * 60 * 60 * 1000);
+
+      await click('Check again');
+      gateway.expectNone(TRANSFERS);
+      expect(page.textContent).toContain('too late to check');
+
+      await click('New payment');
+      expect(heading()).toBe('Send money');
+      expect(TestBed.inject(UnfinishedPayment).current()).toBeUndefined();
+    });
   });
 
   it('after a 429, keeps the payment and its key', async () => {
