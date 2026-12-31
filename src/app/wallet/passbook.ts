@@ -1,0 +1,210 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { Handle } from '../shared/handle';
+import { Rupees } from '../shared/rupees';
+import { Activity } from './activity-service';
+import { PassbookSlip } from './passbook-slip';
+
+/**
+ * Movements of money, written like a bank passbook: dates in the margin, amounts on the right, and a
+ * rubber stamp on whatever didn't simply go through. Every row unfolds a slip with the rest.
+ */
+@Component({
+  selector: 'app-passbook',
+  imports: [DatePipe, Handle, PassbookSlip, Rupees],
+  host: { class: 'passbook' },
+  template: `
+    <ng-content />
+
+    @for (day of days(); track day.date) {
+      <section class="grid grid-cols-[3.75rem_minmax(0,1fr)] border-t border-on-accent/20">
+        <h3 class="pt-3.5 text-center text-sm leading-tight">
+          <span class="block text-2xl leading-none font-bold">{{ day.date | date: 'd' }}</span>
+          {{ day.date | date: (isThisYear(day.date) ? 'MMM' : 'MMM y') }}
+        </h3>
+        <ul class="divide-y divide-on-accent/20 border-l-2 border-danger/40">
+          @for (entry of day.entries; track entry.movement.id) {
+            <li [class.just-printed]="justPrinted().has(entry.movement.id)">
+              @let id = entry.movement.id;
+              @let isOpen = slips().get(id) ?? false;
+              <button
+                type="button"
+                [attr.aria-expanded]="isOpen"
+                (click)="toggle(id)"
+                class="flex min-h-17 w-full text-left cursor-pointer items-center justify-between gap-3 py-2.5 pr-3 pl-3.5 -outline-offset-2 outline-on-accent hover:bg-on-accent/5 sm:pr-5"
+              >
+                <span class="min-w-0">
+                  <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-snug">
+                    @if (entry.handle) {
+                      <app-handle
+                        class="min-w-0 font-semibold break-words"
+                        [handle]="entry.handle"
+                      />
+                    } @else {
+                      <span class="font-semibold">{{ entry.title }}</span>
+                    }
+                    @if (entry.stamp; as stamp) {
+                      <span class="stamp" [class]="stamp.look">{{ stamp.text }}</span>
+                    }
+                  </span>
+                  @if (entry.text) {
+                    <span class="block leading-snug text-on-accent/75">{{ entry.text }}</span>
+                  }
+                </span>
+                <span
+                  class="ml-auto shrink-0 text-xl font-bold tabular-nums"
+                  [class.text-received]="entry.moved && entry.sign === '+'"
+                  [class.text-on-accent/70]="!entry.moved"
+                  [class.line-through]="entry.movement.status === 'DECLINED'"
+                >
+                  {{ entry.moved ? entry.sign : '' }}{{ entry.movement.amount | rupees }}
+                </span>
+                <span class="fold-mark" aria-hidden="true"></span>
+              </button>
+              <div class="feed" [attr.inert]="isOpen ? null : ''">
+                <div>
+                  <div class="flow-root">
+                    @if (slips().has(id)) {
+                      <app-passbook-slip class="mr-3 mb-4 ml-3.5" [movement]="entry.movement" />
+                    }
+                  </div>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="border-t border-on-accent/20 px-5 py-8 text-lg">
+        Nothing here yet. Money you add, send or receive is written down here.
+      </p>
+    }
+  `,
+})
+export class Passbook {
+  /** Newest first. */
+  readonly activity = input.required<Activity[]>();
+
+  protected readonly days = computed(() => byDay(this.activity()));
+
+  /** Written while the book was open. What was there from the start, or is older, just stands there. */
+  protected readonly justPrinted = linkedSignal<Activity[], Set<string>>({
+    source: this.activity,
+    computation: (now, before) => {
+      if (!before) {
+        return new Set();
+      }
+      const latest = before.source[0]?.occurredAt ?? '';
+      const added = now.filter(({ occurredAt }) => occurredAt > latest).map(({ id }) => id);
+      return new Set([...before.value, ...added]); // The next check mustn't cut a print short.
+    },
+  });
+
+  /** Every row that was ever unfolded, and whether it still is: folding it again keeps its slip. */
+  protected readonly slips = signal<ReadonlyMap<string, boolean>>(new Map());
+
+  protected toggle(id: string): void {
+    this.slips.update((slips) => new Map(slips).set(id, !slips.get(id)));
+  }
+
+  protected isThisYear(date: string): boolean {
+    return new Date(date).getFullYear() === new Date().getFullYear();
+  }
+}
+
+interface Entry {
+  movement: Activity;
+  /** Who it was with, or else what it was. */
+  handle?: string;
+  title?: string;
+  text?: string;
+  stamp?: { text: string; look: string };
+  sign: '+' | '−';
+  /** Whether it changed the balance. */
+  moved: boolean;
+}
+
+/** Days as the reader's own clock has them. */
+function byDay(activity: Activity[]): { date: string; entries: Entry[] }[] {
+  const days = Map.groupBy(activity, ({ occurredAt }) => new Date(occurredAt).toDateString());
+  return [...days].map(([date, movements]) => ({ date, entries: movements.map(entryOf) }));
+}
+
+function entryOf(movement: Activity): Entry {
+  const { status, direction } = movement;
+  return {
+    movement,
+    sign: direction === 'IN' ? '+' : '−',
+    moved: status !== 'PENDING' && status !== 'DECLINED',
+    ...wording(movement),
+  };
+}
+
+const DECLINED = { text: 'Declined', look: 'text-danger' };
+const NOT_FINISHED = { text: 'Not finished', look: 'text-on-accent border-dashed' };
+const ON_HOLD = { text: 'On hold', look: 'text-thing' };
+
+function wording(movement: Activity): Partial<Entry> {
+  const { kind, direction, status, declineReason } = movement;
+  switch (kind) {
+    case 'TRANSFER': {
+      const handle = movement.counterpartyHandle?.split('@')[0];
+      if (status === 'DECLINED') {
+        return { handle, text: reason(declineReason), stamp: DECLINED };
+      }
+      return { handle, text: direction === 'IN' ? 'Paid you' : 'You paid' };
+    }
+    case 'FUNDING':
+      switch (status) {
+        case 'PENDING':
+          return { title: 'Adding by card', stamp: NOT_FINISHED };
+        case 'DECLINED':
+          return {
+            title: 'Adding by card',
+            text: reason(declineReason),
+            stamp: DECLINED,
+          };
+        default:
+          return { title: 'Added by card' };
+      }
+    case 'DISPUTE_HOLD':
+      return { title: 'Card payment in dispute', ...disputeWording(movement) };
+  }
+}
+
+function disputeWording({ status }: Activity): Partial<Entry> {
+  switch (status) {
+    case 'HELD':
+      return { text: 'Until the bank decides', stamp: ON_HOLD };
+    case 'RELEASED':
+      return { text: 'Held until the bank decided' };
+    case 'LOST':
+      return { text: 'The bank gave it back to the card' };
+    default:
+      return { text: 'Decided for you, so the money is back' };
+  }
+}
+
+function reason(code: Activity['declineReason']): string {
+  switch (code) {
+    case 'WALLET_INSUFFICIENT_MAIN_BALANCE':
+      return "You didn't have enough money";
+    case 'WALLET_TRANSFER_MAXIMUM_EXCEEDED':
+      return 'More than you can send at a time';
+    case 'WALLET_OUTFLOW_LIMIT_EXCEEDED':
+      return 'More than you can send in 24 hours';
+    case 'WALLET_RECIPIENT_CANNOT_RECEIVE':
+      return "They couldn't receive it";
+    case 'WALLET_FUNDING_MAXIMUM_EXCEEDED':
+      return 'More than you can add at a time';
+    case 'WALLET_FUNDING_LIMIT_EXCEEDED':
+      return 'More than you can add in 24 hours';
+    case 'WALLET_BALANCE_CAP_EXCEEDED':
+      return "Your wallet couldn't hold that much";
+    case 'WALLET_NOT_OPEN':
+    case 'WALLET_SENDER_NOT_OPEN':
+      return "Your wallet wasn't open";
+    default:
+      return 'Something went wrong on our side';
+  }
+}

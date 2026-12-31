@@ -79,6 +79,13 @@ describe('TopUpForm', () => {
     expect(page.querySelector('app-field-error')!.textContent).toContain('Amount');
   });
 
+  it('can be cancelled, which leads home', () => {
+    const cancel = page.querySelector('form a')!;
+
+    expect(cancel.textContent).toBe('Cancel');
+    expect(cancel.getAttribute('href')).toBe('/');
+  });
+
   it('fills in a common amount', async () => {
     const button = [...page.querySelectorAll('button')].find((b) => b.textContent.includes('1000'));
     button!.click();

@@ -1,5 +1,6 @@
 import { Component, ElementRef, effect, inject, input, viewChild } from '@angular/core';
 import { FormField, FormRoot } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { AmountField } from '../shared/amount-field';
 import { FieldError, showsError } from '../shared/field-error';
 import { Handle } from '../shared/handle';
@@ -8,7 +9,7 @@ import { SendService } from './send-service';
 /** The slip, still being written: how much, and to whom. */
 @Component({
   selector: 'app-send-form',
-  imports: [AmountField, FieldError, FormField, FormRoot, Handle],
+  imports: [AmountField, FieldError, FormField, FormRoot, Handle, RouterLink],
   host: { class: 'block' },
   template: `
     <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Send money</h1>
@@ -67,7 +68,10 @@ import { SendService } from './send-service';
       </div>
       <app-field-error id="note-error" label="Note" [field]="form.note" />
 
-      <button type="submit" class="slip-button mt-8">Review</button>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <button type="submit" class="slip-button">Review</button>
+        <a routerLink="/" class="slip-link">Cancel</a>
+      </div>
     </form>
   `,
 })

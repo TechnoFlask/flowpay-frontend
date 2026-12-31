@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormRoot, TreeValidationResult, form, pattern, required } from '@angular/forms/signals';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from '../core/latest';
 import { AMOUNT, AmountField } from '../shared/amount-field';
@@ -14,7 +14,7 @@ import { TopUpService, hasFailed } from './top-up-service';
 /** Asks how much to add. The card comes on the Top-up's own page. */
 @Component({
   selector: 'app-top-up-form',
-  imports: [AmountField, FormRoot, YourBalance],
+  imports: [AmountField, FormRoot, RouterLink, YourBalance],
   host: { class: 'block pb-10' },
   template: `
     <div class="desk">
@@ -33,9 +33,12 @@ import { TopUpService, hasFailed } from './top-up-service';
               {{ problem }}
             </p>
           }
-          <button type="submit" class="slip-button mt-8" [disabled]="form().submitting()">
-            {{ form().submitting() ? 'One moment…' : 'Continue' }}
-          </button>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <button type="submit" class="slip-button" [disabled]="form().submitting()">
+              {{ form().submitting() ? 'One moment…' : 'Continue' }}
+            </button>
+            <a routerLink="/" class="slip-link">Cancel</a>
+          </div>
         </form>
       </div>
 

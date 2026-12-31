@@ -1,5 +1,5 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Signal, linkedSignal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ResourceRef, Signal, linkedSignal } from '@angular/core';
 
 /** What the backend last told us about something, kept on screen while it is asked again. */
 export interface Latest<T> {
@@ -14,7 +14,7 @@ export interface Latest<T> {
 
 /** A resource forgets its answer when a reload starts or fails. This remembers it. */
 export function latest<T>(
-  resource: HttpResourceRef<T | undefined>,
+  resource: ResourceRef<T | undefined>,
   meansNone: (error: HttpErrorResponse) => boolean,
 ): Signal<Latest<T>> {
   return linkedSignal<Answer<T>, Latest<T>>({

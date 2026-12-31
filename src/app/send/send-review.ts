@@ -82,7 +82,7 @@ import { SendService, Step, mayHavePaid } from './send-service';
         @if (!unsure()) {
           <button
             type="button"
-            class="cursor-pointer rounded-xl px-6 py-3 text-lg font-medium hover:bg-on-accent/10 disabled:cursor-default disabled:opacity-60"
+            class="slip-link"
             [disabled]="sendingNow"
             (click)="sending.change()"
           >

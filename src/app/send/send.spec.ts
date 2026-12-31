@@ -106,6 +106,13 @@ describe('Send', () => {
     expect(heading()).toBe('Send money');
   });
 
+  it('can be cancelled, which leads home', () => {
+    const cancel = page.querySelector('form a')!;
+
+    expect(cancel.textContent).toBe('Cancel');
+    expect(cancel.getAttribute('href')).toBe('/');
+  });
+
   it('leaves the ending out of a pasted handle', async () => {
     type('recipientHandle', 'calm.mango.04821@flowpay ');
     await settle();

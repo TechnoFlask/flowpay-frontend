@@ -18,6 +18,8 @@
 
   --color-danger: light-dark(#b3261e, #ff9d94);
 
+  --color-received: light-dark(#1c6b3c, #8fd3a5);
+
   /* The three parts of a handle. */
   --color-word: light-dark(#1d6f6b, #7fc8bf);
   --color-thing: light-dark(#a4560f, #f0b35c);
@@ -63,14 +65,23 @@
   @apply grid gap-12 rounded-3xl bg-panel px-4 py-8 text-on-panel scheme-dark sm:p-12 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:p-16;
 }
 
-/* A payment slip: sand paper in light and dark, torn off along the bottom. */
-@utility slip {
-  @apply rounded-t-2xl bg-accent px-5 pt-7 pb-10 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-12;
+/* Torn off along the bottom. */
+@utility torn {
   mask: radial-gradient(0.4rem at 50% 100%, transparent 97%, black) center / 1.4rem 100% round;
+}
+
+/* A payment slip: sand paper in light and dark. */
+@utility slip {
+  @apply torn rounded-t-2xl bg-accent px-5 pt-7 pb-10 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-12;
 }
 
 @utility slip-button {
   @apply cursor-pointer rounded-xl bg-on-accent px-8 py-3 text-lg font-semibold text-accent outline-on-accent hover:opacity-90 disabled:cursor-default disabled:opacity-60;
+}
+
+/* What else can be done with a slip, beside its button. */
+@utility slip-link {
+  @apply cursor-pointer rounded-xl px-6 py-3 text-lg font-medium outline-on-accent hover:bg-on-accent/10 disabled:cursor-default disabled:opacity-60;
 }
 
 /* A line to write on. */
@@ -80,4 +91,70 @@
 
 @utility slip-input {
   @apply w-full min-w-0 bg-transparent caret-on-accent outline-none placeholder:text-on-accent/35;
+}
+
+/* A bank passbook: sand paper in light and dark, bound along the left. */
+@utility passbook {
+  @apply block overflow-hidden rounded-l-md rounded-r-3xl border-l-[0.6rem] border-panel bg-accent text-on-accent scheme-light;
+}
+
+/* Feeds a slip out from under its row, the torn end first: in small steps, as the rows are printed, and
+   back in with one pull. */
+@utility feed {
+  @apply grid grid-rows-[1fr] overflow-hidden;
+
+  /* The space opens, and the paper comes down with it. */
+  & > * {
+    @apply min-h-0;
+  }
+  &[inert] {
+    @apply grid-rows-[0fr];
+
+    & > * > * {
+      translate: 0 -100%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &,
+    & > * > * {
+      transition: 0.5s steps(14);
+      transition-property: grid-template-rows, translate;
+    }
+    &[inert],
+    &[inert] > * > * {
+      transition: 0.2s ease-in;
+      transition-property: grid-template-rows, translate;
+    }
+  }
+}
+
+/* The corner that says a row unfolds, turned over once it has. */
+@utility fold-mark {
+  @apply size-2.5 shrink-0 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-on-accent/60 motion-safe:transition-transform;
+
+  [aria-expanded='true'] & {
+    @apply translate-y-0.5 -rotate-135;
+  }
+}
+
+/* A rubber stamp, never quite straight. Its colour comes from the text. */
+@utility stamp {
+  @apply inline-block -rotate-3 rounded-md border-2 border-current px-2 text-base leading-snug font-bold;
+}
+
+/* Written into the passbook while someone is looking at it. */
+@utility just-printed {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: print 0.9s steps(24);
+  }
+}
+
+@keyframes print {
+  from {
+    clip-path: inset(0 100% 0 0);
+    background: rgb(20 34 59 / 0.12);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }

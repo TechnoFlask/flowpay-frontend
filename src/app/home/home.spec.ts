@@ -9,6 +9,7 @@ import { WalletService } from '../wallet/wallet-service';
 import { Home } from './home';
 
 const WALLET = '/api/v1/wallets/me';
+const ACTIVITY = '/api/v1/wallets/me/activity';
 const KYC = '/api/v1/kyc/applications/current';
 
 const inr = (amount: string) => ({ amount, currency: 'INR' });
@@ -44,7 +45,10 @@ describe('Home', () => {
   });
 
   // Nothing was asked that the test didn't expect: above all, no KYC when the Wallet failed.
-  afterEach(() => gateway.verify());
+  afterEach(() => {
+    gateway.match(({ url }) => url === ACTIVITY); // Has tests of its own, below.
+    gateway.verify();
+  });
 
   async function answer(url: string, { status = 200, body }: { status?: number; body: object }) {
     gateway.expectOne(url).flush(body, { status, statusText: 'answer' });
@@ -86,6 +90,62 @@ describe('Home', () => {
 
     expect(writeText).toHaveBeenCalledWith('calm.mango.04821@flowpay');
     vi.unstubAllGlobals();
+  });
+
+  describe('the passbook', () => {
+    const topUp = (id: string, status: string) => ({
+      id,
+      kind: 'FUNDING',
+      direction: 'IN',
+      status,
+      amount: inr('201.00'),
+      occurredAt: '2026-12-31T06:00:00Z',
+    });
+
+    async function open(items: object[] | undefined) {
+      await answer(WALLET, { body: wallet });
+      const [request] = gateway.match(({ url }) => url === ACTIVITY);
+      request.flush(items ? { items, nextCursor: null } : {}, {
+        status: items ? 200 : 503,
+        statusText: 'answer',
+      });
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+    const link = (words: string) =>
+      [...fixture.nativeElement.querySelectorAll('a')]
+        .find((a) => a.textContent.includes(words))
+        ?.getAttribute('href');
+
+    it('says where money is that is not finished, and opens it', async () => {
+      await open([topUp('one', 'PENDING'), topUp('two', 'COMPLETED')]);
+
+      expect(text()).toContain('₹201.00 not finished yet');
+      expect(link('not finished yet')).toBe('/top-ups/one');
+    });
+
+    it('counts them when there are more', async () => {
+      await open([topUp('one', 'PENDING'), topUp('two', 'PENDING')]);
+
+      expect(text()).toContain('2 top-ups not finished yet');
+      expect(link('not finished yet')).toBe('/activity');
+    });
+
+    it('shows the latest five, and where the rest is', async () => {
+      await open(['1', '2', '3', '4', '5', '6'].map((id) => topUp(id, 'COMPLETED')));
+
+      expect(fixture.nativeElement.querySelectorAll('li').length).toBe(5);
+      expect(link('See all')).toBe('/activity');
+      expect(text()).not.toContain('not finished yet');
+    });
+
+    it('fails alone: the balance and the buttons stay', async () => {
+      await open(undefined);
+
+      expect(text()).toContain("We couldn't load your passbook");
+      expect(text()).toContain('₹1,700.00');
+      expect(link('Send money')).toBe('/send');
+    });
   });
 
   it('says which payment has no answer, until it has one', async () => {
@@ -244,6 +304,31 @@ describe('Home', () => {
   describe('without any live event', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
+
+    it('checks an unfinished top-up every 30 seconds, until it is over', async () => {
+      const activity = (status: string) => ({
+        items: [
+          { id: 'one', kind: 'FUNDING', status, amount: inr('201.00'), occurredAt: '2026-12-31' },
+        ],
+        nextCursor: null,
+      });
+      const request = () => gateway.expectOne(({ url }) => url === ACTIVITY);
+      await answer(WALLET, { body: wallet });
+      request().flush(activity('PENDING'));
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      fixture.detectChanges();
+      request().flush({ items: [], nextCursor: null });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(text()).not.toContain('not finished yet');
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      fixture.detectChanges();
+      gateway.expectNone(({ url }) => url === ACTIVITY);
+    });
 
     it('checks every 30 seconds while waiting, and stops when there is a wallet', async () => {
       await answer(WALLET, noWallet);

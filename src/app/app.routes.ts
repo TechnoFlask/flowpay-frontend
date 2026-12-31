@@ -43,6 +43,11 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'activity',
+    canMatch: [isLoggedIn, sendAdminsToTheirPage],
+    loadComponent: () => import('./activity/activity').then((file) => file.ActivityPage),
+  },
   { path: '', pathMatch: 'full', component: Welcome },
   { path: '**', redirectTo: '' },
 ];
