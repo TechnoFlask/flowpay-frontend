@@ -1,8 +1,6 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import {
-  FieldTree,
   FormField,
   FormRoot,
   TreeValidationResult,
@@ -10,6 +8,7 @@ import {
   pattern,
   required,
 } from '@angular/forms/signals';
+import { FieldError, showsError } from '../shared/field-error';
 import { fieldErrors } from '../shared/field-errors';
 import { KycDetails, KycService } from './kyc-service';
 
@@ -21,7 +20,7 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
  */
 @Component({
   selector: 'app-kyc-form',
-  imports: [FormField, FormRoot, NgTemplateOutlet],
+  imports: [FieldError, FormField, FormRoot],
   host: { class: 'block' },
   template: `
     <p class="rounded-xl bg-danger/10 px-5 py-4 font-semibold text-danger">
@@ -35,16 +34,11 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
           id="legalName"
           autocomplete="off"
           aria-describedby="legalName-error"
-          [class]="inputClass"
+          class="input-box"
           [attr.aria-invalid]="showsError(form.legalName)"
           [formField]="form.legalName"
         />
-        <ng-container
-          *ngTemplateOutlet="
-            error;
-            context: { $implicit: form.legalName, id: 'legalName', label: 'Legal name' }
-          "
-        />
+        <app-field-error id="legalName-error" label="Legal name" [field]="form.legalName" />
       </div>
 
       <div>
@@ -54,16 +48,11 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
           type="date"
           autocomplete="off"
           aria-describedby="dateOfBirth-error"
-          [class]="inputClass"
+          class="input-box"
           [attr.aria-invalid]="showsError(form.dateOfBirth)"
           [formField]="form.dateOfBirth"
         />
-        <ng-container
-          *ngTemplateOutlet="
-            error;
-            context: { $implicit: form.dateOfBirth, id: 'dateOfBirth', label: 'Date of birth' }
-          "
-        />
+        <app-field-error id="dateOfBirth-error" label="Date of birth" [field]="form.dateOfBirth" />
       </div>
 
       <div>
@@ -74,14 +63,11 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
           autocomplete="off"
           spellcheck="false"
           aria-describedby="pan-hint pan-error"
-          class="uppercase"
-          [class]="inputClass"
+          class="input-box uppercase"
           [attr.aria-invalid]="showsError(form.pan)"
           [formField]="form.pan"
         />
-        <ng-container
-          *ngTemplateOutlet="error; context: { $implicit: form.pan, id: 'pan', label: 'PAN' }"
-        />
+        <app-field-error id="pan-error" label="PAN" [field]="form.pan" />
       </div>
 
       <div>
@@ -95,15 +81,6 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
         <p role="alert" class="mt-3 text-danger empty:hidden">{{ failure() }}</p>
       </div>
     </form>
-
-    <!-- A message finishes the label's sentence, as the backend's do: "PAN" + "is required". -->
-    <ng-template #error let-field let-id="id" let-label="label">
-      <p [id]="id + '-error'" role="alert" class="mt-1.5 text-danger empty:hidden">
-        @if (showsError(field)) {
-          {{ label }} {{ field().errors()[0].message }}
-        }
-      </p>
-    </ng-template>
   `,
 })
 export class KycForm {
@@ -130,13 +107,7 @@ export class KycForm {
   /** What went wrong when it isn't about one field. Kept outside the form, so it never blocks a retry. */
   protected readonly failure = signal('');
 
-  protected readonly inputClass =
-    'mt-1.5 block h-12 w-full rounded-xl border border-quiet bg-page px-4 text-lg aria-invalid:border-danger';
-
-  /** Not while they are still filling a field in for the first time. */
-  protected showsError(field: FieldTree<string>): boolean {
-    return field().touched() && field().invalid();
-  }
+  protected readonly showsError = showsError;
 
   private async send(): Promise<TreeValidationResult> {
     this.failure.set('');

@@ -35,6 +35,7 @@ Everything is in `src/app`, with one folder per feature.
 | `welcome` | The public page |
 | `wallet`, `kyc` | The shared copy of the wallet, and the latest KYC application |
 | `home` | The Customer's home |
+| `send` | Sending money |
 | `admin` | The admins' page |
 
 A feature imports only from `core`, `shared`, `wallet`, `kyc` and its own folder; `npm run lint` fails otherwise. All colours are in `src/styles.css`, each named by its job, with its light and dark value side by side.

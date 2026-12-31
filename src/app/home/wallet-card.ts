@@ -1,4 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { Wallet } from '../wallet/wallet-service';
 
@@ -7,7 +9,7 @@ const COPY = 'Copy handle';
 /** The balance, and the handle to share. */
 @Component({
   selector: 'app-wallet-card',
-  imports: [Rupees],
+  imports: [Handle, RouterLink, Rupees],
   host: { class: 'block' },
   template: `
     @let wallet = this.wallet();
@@ -23,13 +25,7 @@ const COPY = 'Copy handle';
 
       <div class="mt-9 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <!-- A panel is navy in light mode too, so the parts always need their light-on-dark colours. -->
-        <p class="text-xl scheme-dark sm:text-2xl">
-          <span class="text-word">{{ handle().word }}</span>.<span class="text-thing">{{
-            handle().thing
-          }}</span
-          >.<span class="text-digits">{{ handle().digits }}</span
-          ><span class="opacity-70">&#64;flowpay</span>
-        </p>
+        <app-handle class="text-xl scheme-dark sm:text-2xl" [handle]="wallet.handle" />
         <button
           type="button"
           class="cursor-pointer rounded-xl bg-accent px-5 py-2.5 font-semibold text-on-accent outline-accent hover:opacity-90"
@@ -42,6 +38,12 @@ const COPY = 'Copy handle';
 
     @switch (wallet.status) {
       @case ('OPEN') {
+        <a
+          routerLink="/send"
+          class="mt-5 inline-block rounded-xl bg-button px-8 py-3 text-lg font-semibold text-on-button hover:opacity-90"
+        >
+          Send money
+        </a>
         <p class="mt-4 px-2 text-quiet">
           Sending limit for any 24 hours: {{ wallet.limits.outflow.remaining | rupees }} left of
           {{ wallet.limits.outflow.limit | rupees }}.
@@ -60,11 +62,6 @@ const COPY = 'Copy handle';
 })
 export class WalletCard {
   readonly wallet = input.required<Wallet>();
-
-  protected readonly handle = computed(() => {
-    const [word, thing, digits] = this.wallet().handle.split(/[.@]/);
-    return { word, thing, digits };
-  });
 
   protected readonly copyLabel = signal(COPY);
 

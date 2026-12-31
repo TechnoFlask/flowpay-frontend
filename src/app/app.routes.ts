@@ -24,6 +24,11 @@ export const routes: Routes = [
     canMatch: [isLoggedIn, sendAdminsToTheirPage],
     loadComponent: () => import('./home/home').then((file) => file.Home),
   },
+  {
+    path: 'send',
+    canMatch: [isLoggedIn, sendAdminsToTheirPage],
+    loadComponent: () => import('./send/send').then((file) => file.Send),
+  },
   { path: '', pathMatch: 'full', component: Welcome },
   { path: '**', redirectTo: '' },
 ];

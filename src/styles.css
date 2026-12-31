@@ -53,3 +53,26 @@
     @apply outline-2 outline-offset-2 outline-button;
   }
 }
+
+@utility input-box {
+  @apply mt-1.5 block h-12 w-full rounded-xl border border-quiet bg-page px-4 text-lg aria-invalid:border-danger;
+}
+
+/* A payment slip: sand paper in light and dark, torn off along the bottom. */
+@utility slip {
+  @apply rounded-t-2xl bg-accent px-5 pt-7 pb-10 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-12;
+  mask: radial-gradient(0.4rem at 50% 100%, transparent 97%, black) center / 1.4rem 100% round;
+}
+
+@utility slip-button {
+  @apply cursor-pointer rounded-xl bg-on-accent px-8 py-3 text-lg font-semibold text-accent outline-on-accent hover:opacity-90 disabled:cursor-default disabled:opacity-60;
+}
+
+/* A line to write on. */
+@utility slip-line {
+  @apply border-b-2 border-dashed border-on-accent/35 pb-1 focus-within:border-solid focus-within:border-on-accent has-aria-invalid:border-danger;
+}
+
+@utility slip-input {
+  @apply w-full min-w-0 bg-transparent caret-on-accent outline-none placeholder:text-on-accent/35;
+}

@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { LiveChanges } from '../core/live-changes';
 import { WalletService } from '../wallet/wallet-service';
@@ -28,7 +29,11 @@ describe('Home', () => {
   beforeEach(() => {
     changes = new Subject();
     TestBed.configureTestingModule({
-      providers: [provideHttpClientTesting(), { provide: LiveChanges, useValue: { changes } }],
+      providers: [
+        provideRouter([]),
+        provideHttpClientTesting(),
+        { provide: LiveChanges, useValue: { changes } },
+      ],
     });
     fixture = TestBed.createComponent(Home);
     gateway = TestBed.inject(HttpTestingController);
