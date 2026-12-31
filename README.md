@@ -26,6 +26,15 @@ npm test
 npm run build
 ```
 
+Before a deploy, also take the whole journey in Chrome, Firefox and Safari's engine: two people sign up, pass the identity check, and one adds money and sends some to the other.
+
+```sh
+npx playwright install   # once
+npm run e2e
+```
+
+It needs every service of the backend running, with `payment-service` in Stripe's test mode and `stripe listen` forwarding to it, and your test key in `.env`. Each run leaves new test people and a test payment behind.
+
 ## Where things are
 
 Everything is in `src/app`, with one folder per feature.
