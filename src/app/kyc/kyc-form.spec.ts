@@ -54,7 +54,7 @@ describe('KycForm', () => {
 
   async function fillAndSend() {
     type('legalName', 'Asha Rao');
-    type('dateOfBirth', '1990-01-01');
+    type('dateOfBirth', '01021990');
     type('pan', 'abcpe1234f');
     await send();
   }
@@ -78,11 +78,50 @@ describe('KycForm', () => {
 
   it.each(['ABCDE1234F', 'ABCPE1234', '12345'])('does not send %s as a PAN', async (pan) => {
     type('legalName', 'Asha Rao');
-    type('dateOfBirth', '1990-01-01');
+    type('dateOfBirth', '01021990');
     type('pan', pan);
     await send();
 
     expect(errorOf('pan')).toBe('PAN must look like ABCPE1234F');
+  });
+
+  it.each(['31021990', '29022023', '00011990', '19900101', '0101199'])(
+    'does not send %s as a date',
+    async (date) => {
+      type('legalName', 'Asha Rao');
+      type('dateOfBirth', date);
+      type('pan', 'ABCPE1234F');
+      await send();
+
+      expect(errorOf('dateOfBirth')).toBe('Date of birth must be a real date, with the day first');
+    },
+  );
+
+  it.each([
+    ['a pasted date', 'dateOfBirth', '', ' 14/08/1998', '14081998'],
+    ['a slash', 'dateOfBirth', '14', '/', '14'],
+    ['more than fits', 'dateOfBirth', '1408', '19-98-77', '14081998'],
+    ['a pasted PAN', 'pan', '', ' abcpe 1234-f\n', 'abcpe1234f'],
+  ])('keeps only what belongs in the boxes: %s', async (_, id, before, typed, after) => {
+    type(id, before);
+    const input = page.querySelector<HTMLInputElement>(`#${id}`)!;
+    input.setSelectionRange(before.length, before.length);
+    const event = new InputEvent('beforeinput', { data: typed, cancelable: true });
+    input.dispatchEvent(event);
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(input.value).toBe(after);
+  });
+
+  it('can be read but not changed once it is handed in', async () => {
+    type('legalName', 'Asha Rao');
+    fixture.componentRef.setInput('handedIn', true);
+    await settle();
+
+    expect(page.querySelectorAll('input:read-only').length).toBe(3);
+    expect(page.querySelector<HTMLInputElement>('#legalName')!.value).toBe('Asha Rao');
+    expect(page.querySelector('button')).toBeNull();
   });
 
   it('sends the details once, and takes the answer as the application', async () => {
@@ -93,7 +132,7 @@ describe('KycForm', () => {
     const request = gateway.expectOne(SUBMIT);
     expect(request.request.body).toEqual({
       legalName: 'Asha Rao',
-      dateOfBirth: '1990-01-01',
+      dateOfBirth: '1990-02-01',
       pan: 'abcpe1234f',
     });
     request.flush({ status: 'SUBMITTED', reviewRequired: false });
@@ -114,7 +153,7 @@ describe('KycForm', () => {
     expect(errorOf('dateOfBirth')).toBe('Date of birth must be at least 18 years ago');
     expect(errorOf('pan')).toBe('');
 
-    type('dateOfBirth', '1980-01-01');
+    type('dateOfBirth', '01021980');
     await settle();
     expect(errorOf('dateOfBirth')).toBe('');
   });

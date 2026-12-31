@@ -1,9 +1,8 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Service, computed, effect, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { keepFresh } from '../core/keep-fresh';
 import { latest } from '../core/latest';
-import { LiveChanges } from '../core/live-changes';
 import { IN_BACKGROUND } from '../core/login-interceptor';
 import { WalletService } from '../wallet/wallet-service';
 
@@ -49,9 +48,7 @@ export class KycService {
   });
 
   constructor() {
-    inject(LiveChanges)
-      .changes.pipe(takeUntilDestroyed())
-      .subscribe(() => this.reload());
+    keepFresh(this.resource, this.application);
 
     effect((onCleanup) => {
       if (this.waiting()) {

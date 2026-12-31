@@ -61,10 +61,6 @@
   }
 }
 
-@utility input-box {
-  @apply mt-1.5 block h-12 w-full rounded-xl border border-quiet bg-page px-4 text-lg aria-invalid:border-danger;
-}
-
 /* Torn off along the bottom. */
 @utility torn {
   mask: radial-gradient(0.4rem at 50% 100%, transparent 97%, black) center / 1.4rem 100% round;
@@ -86,6 +82,70 @@
 
 @utility slip-input {
   @apply w-full min-w-0 bg-transparent caret-on-accent outline-none placeholder:text-on-accent/35;
+}
+
+/* A sheet clipped onto a navy board. */
+@utility clipboard {
+  @apply relative rounded-2xl bg-panel p-3 pt-9 shadow-xl shadow-bezel/25 scheme-dark sm:p-5 sm:pt-11;
+
+  /* The clip. */
+  &::before {
+    content: '';
+    @apply absolute -top-3 left-1/2 z-10 h-12 w-36 -translate-x-1/2 rounded-t-2xl rounded-b-md bg-accent;
+    background-image: radial-gradient(
+      circle at 50% 30%,
+      var(--color-panel) 0.4rem,
+      transparent 0.45rem
+    );
+    box-shadow:
+      inset 0 -0.5rem 0 rgb(20 34 59 / 0.18),
+      0 0.2rem 0.4rem rgb(10 17 32 / 0.4);
+  }
+}
+
+@utility board-sheet {
+  @apply rounded-xl bg-accent px-4 pt-7 pb-7 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-9;
+}
+
+/* The bank's own column of the sheet. */
+@utility bank-use {
+  @apply scroll-mb-8 border-t-2 border-dashed border-on-accent/35 pt-6 lg:border-t-0 lg:border-l-2 lg:pt-0 lg:pl-9;
+}
+
+/* Where a stamp goes, before there is one. */
+@utility stamp-place {
+  @apply grid h-28 w-full max-w-64 place-items-center rounded-lg border-2 border-dashed border-on-accent/30 text-on-accent/70;
+}
+
+/* What a form is written in: white boxes with ink lines. */
+@utility name-box {
+  --line: rgb(20 34 59 / 0.55);
+  @apply mt-1.5 block h-12 w-full border border-(--line) bg-[#fffdf6] px-3 text-xl font-semibold outline-on-accent aria-invalid:[--line:var(--color-danger)];
+}
+
+/* One input that looks like a box per letter: every letter is as wide as its box. */
+@utility letter-boxes {
+  --line: rgb(20 34 59 / 0.55);
+  --box: round(down, min(2.75rem, (100cqw - 1px) / 10), 1px);
+  --row: calc(var(--boxes) * var(--box) + 1px);
+  @apply mt-1.5 block h-12 bg-transparent font-mono text-xl font-semibold caret-on-accent outline-none placeholder:font-normal placeholder:text-on-accent/30 focus:[--line:var(--color-on-accent)] focus:[--edge:3px] aria-invalid:[--line:var(--color-danger)];
+  /* A little longer than its boxes, or the last letter would push the first one out. */
+  width: calc(var(--row) + var(--box) - 2px);
+  margin-right: calc(2px - var(--box));
+  /* Which also hides the caret once every box is full: it would wait outside, for a letter too many. */
+  clip-path: inset(0 calc(var(--box) - 2px) 0 0);
+  padding: 0 0 0 calc((var(--box) - 1ch) / 2);
+  letter-spacing: calc(var(--box) - 1ch);
+
+  --ink: linear-gradient(var(--line), var(--line)) no-repeat;
+  /* Between the parts of a date the line is thicker. */
+  background:
+    var(--ink) calc(2 * var(--box) - 1px) 0 / var(--part, 0) 100%,
+    var(--ink) calc(4 * var(--box) - 1px) 0 / var(--part, 0) 100%,
+    var(--ink) 0 0 / var(--row) var(--edge, 1px),
+    var(--ink) 0 100% / var(--row) var(--edge, 1px),
+    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--box) 100% repeat-x,
+    linear-gradient(#fffdf6, #fffdf6) 0 0 / var(--row) 100% no-repeat;
 }
 
 /* A cheque book lying open: the stubs that stay on the left, the slip that is torn off on the right. On a
@@ -273,9 +333,20 @@
 
 /* They scroll where the page limits the passbook's height. */
 @utility passbook-rows {
-  @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t border-on-accent/20 motion-safe:scroll-smooth;
+  @apply flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto border-t border-on-accent/20 motion-safe:scroll-smooth;
   scrollbar-width: thin;
   scrollbar-color: rgb(20 34 59 / 0.35) transparent;
+}
+
+/* The lines nobody has written on yet, each as high as a row, where the book is longer than its rows. */
+@utility blank-lines {
+  @apply flex-1;
+  --rule: linear-gradient(rgb(20 34 59 / 0.1), rgb(20 34 59 / 0.1));
+  background:
+    linear-gradient(rgb(179 38 30 / 0.4), rgb(179 38 30 / 0.4)) 3.75rem 0 / 2px 100% no-repeat,
+    var(--rule) 0 0 / 100% 1px no-repeat,
+    linear-gradient(rgb(20 34 59 / 0.1) 1px, transparent 1px) 3.75rem 0 / 100% calc(4.25rem + 1px)
+      repeat-y;
 }
 
 /* Feeds a slip out from under its row, the torn end first: in small steps, as the rows are printed, and

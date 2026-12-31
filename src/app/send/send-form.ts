@@ -5,7 +5,7 @@ import { AmountField } from '../shared/amount-field';
 import { FieldError, showsError } from '../shared/field-error';
 import { Handle } from '../shared/handle';
 import { SendService } from './send-service';
-import { Signature } from './signature';
+import { Signature } from '../shared/signature';
 
 /** The slip, still being written: how much, and to whom. */
 @Component({

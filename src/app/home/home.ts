@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Session } from '../core/session';
 import { KycService } from '../kyc/kyc-service';
@@ -16,13 +16,13 @@ import { WalletAndPassbook } from './wallet-and-passbook';
   imports: [KycStatus, LoadFailed, Loading, RouterLink, Rupees, WalletAndPassbook],
   host: {
     class: 'mx-auto block py-8 sm:py-12',
-    '[class]': "wallets.wallet().value ? 'max-w-5xl' : 'max-w-2xl'",
+    '[class]': "wallets.wallet().value || isApplying() ? 'max-w-5xl' : 'max-w-2xl'",
   },
   template: `
     @let wallet = wallets.wallet();
     @let application = kyc.application();
 
-    @if (!wallet.value) {
+    @if (!wallet.value && !isApplying()) {
       <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Hello, {{ name }}</h1>
     }
 
@@ -57,15 +57,15 @@ import { WalletAndPassbook } from './wallet-and-passbook';
         [retrying]="wallet.loading"
         (retry)="wallets.reload()"
       />
-    } @else if (wallet.state === 'none' && application.state === 'failed' && !application.value) {
+    } @else if (isApplying()) {
+      <app-kyc-status [application]="application.value" />
+    } @else if (wallet.state === 'none' && application.state === 'failed') {
       <app-load-failed
         what="your application"
         [traceId]="application.traceId"
         [retrying]="application.loading"
         (retry)="kyc.reload()"
       />
-    } @else if (wallet.state === 'none' && application.state !== 'unknown') {
-      <app-kyc-status [application]="application.value" />
     } @else {
       <app-loading class="h-64" />
     }
@@ -75,5 +75,11 @@ export class Home {
   protected readonly name = inject(Session).me()?.displayName ?? 'there';
   protected readonly wallets = inject(WalletService);
   protected readonly kyc = inject(KycService);
+
+  /** Then their application is on the page: a new one, or what we last knew of it. */
+  protected readonly isApplying = computed(() => {
+    const { state, value } = this.kyc.application();
+    return this.wallets.wallet().state === 'none' && (state === 'none' || value !== undefined);
+  });
   protected readonly unfinished = inject(UnfinishedPayment).current;
 }

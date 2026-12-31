@@ -8,7 +8,7 @@ const MOVING_MONEY = ['/send', '/top-ups'];
 @Component({
   selector: 'app-signs',
   imports: [RouterLink, RouterLinkActive],
-  host: { class: 'signs' },
+  host: { '[class.signs]': "wallet().state !== 'none'" },
   template: `
     @if (signs(); as signs) {
       <nav aria-label="Pages" class="signs-row">
@@ -28,7 +28,7 @@ const MOVING_MONEY = ['/send', '/top-ups'];
   `,
 })
 export class Signs {
-  private readonly wallet = inject(WalletService).wallet;
+  protected readonly wallet = inject(WalletService).wallet;
 
   /** None without a Wallet: then home is all there is. */
   protected readonly signs = computed(() => {

@@ -1,40 +1,51 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import {
   FormField,
   FormRoot,
   TreeValidationResult,
   form,
   pattern,
+  readonly as readOnly,
   required,
+  validate,
 } from '@angular/forms/signals';
 import { FieldError, showsError } from '../shared/field-error';
 import { fieldErrors } from '../shared/field-errors';
+import { Signature } from '../shared/signature';
 import { KycDetails, KycService } from './kyc-service';
+import { LetterBoxes } from './letter-boxes';
 
 const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
 
+/** `1990-04-12` for `12041990`. Nothing for a day that never was, such as 31 February. */
+function isoDate(typed: string): string | undefined {
+  const iso = typed.replace(/^(\d\d)(\d\d)(\d{4})$/, '$3-$2-$1');
+  const date = new Date(iso + 'T00:00Z');
+  return !isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : undefined;
+}
+
 /**
- * Asks for the details a KYC application needs. They live only in this form: never in the URL or the
- * browser's storage. The backend has the last word on them, such as on the Customer's age.
+ * The part of the account-opening form that the Customer fills in. The details live only here: never in
+ * the URL or the browser's storage. The backend has the last word on them, such as on the Customer's age.
  */
 @Component({
   selector: 'app-kyc-form',
-  imports: [FieldError, FormField, FormRoot],
+  imports: [FieldError, FormField, FormRoot, LetterBoxes, Signature],
   host: { class: 'block' },
   template: `
-    <p class="rounded-xl bg-danger/10 px-5 py-4 font-semibold text-danger">
+    <p class="text-lg font-semibold text-danger">
       Don't enter your real details. Please make them up.
     </p>
 
-    <form [formRoot]="form" class="mt-6 grid gap-5">
+    <form [formRoot]="form" class="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5">
       <div>
-        <label for="legalName" class="font-semibold">Legal name</label>
+        <label for="legalName" class="text-lg">Legal name</label>
         <input
           id="legalName"
           autocomplete="off"
           aria-describedby="legalName-error"
-          class="input-box"
+          class="name-box"
           [attr.aria-invalid]="showsError(form.legalName)"
           [formField]="form.legalName"
         />
@@ -42,50 +53,56 @@ const PERSONAL_PAN = /^\s*[a-z]{3}p[a-z]\d{4}[a-z]\s*$/i;
       </div>
 
       <div>
-        <label for="dateOfBirth" class="font-semibold">Date of birth</label>
+        <label for="dateOfBirth" class="text-lg">Date of birth</label>
         <input
           id="dateOfBirth"
-          type="date"
-          autocomplete="off"
-          aria-describedby="dateOfBirth-error"
-          class="input-box"
+          class="[--part:3px]"
+          inputmode="numeric"
+          placeholder="DDMMYYYY"
+          aria-describedby="dateOfBirth-hint dateOfBirth-error"
+          [appLetterBoxes]="8"
+          [unwanted]="NOT_DIGITS"
           [attr.aria-invalid]="showsError(form.dateOfBirth)"
           [formField]="form.dateOfBirth"
         />
+        <span id="dateOfBirth-hint" class="sr-only">Two digits for the day, two for the month</span>
         <app-field-error id="dateOfBirth-error" label="Date of birth" [field]="form.dateOfBirth" />
       </div>
 
       <div>
-        <label for="pan" class="font-semibold">PAN</label>
-        <span id="pan-hint" class="ml-2 text-quiet">for example ABCPE1234F</span>
+        <label for="pan" class="text-lg">PAN</label>
         <input
           id="pan"
-          autocomplete="off"
-          spellcheck="false"
-          aria-describedby="pan-hint pan-error"
-          class="input-box uppercase"
+          class="uppercase"
+          placeholder="ABCPE1234F"
+          aria-describedby="pan-error"
+          [appLetterBoxes]="10"
+          [unwanted]="NOT_LETTERS_OR_DIGITS"
           [attr.aria-invalid]="showsError(form.pan)"
           [formField]="form.pan"
         />
         <app-field-error id="pan-error" label="PAN" [field]="form.pan" />
       </div>
 
-      <div>
-        <button
-          type="submit"
-          class="cursor-pointer rounded-xl bg-button px-6 py-3 text-lg font-semibold text-on-button hover:opacity-90 disabled:cursor-default disabled:opacity-60"
-          [disabled]="form().submitting()"
-        >
-          {{ form().submitting() ? 'Sending…' : 'Verify my identity' }}
-        </button>
-        <p role="alert" class="mt-3 text-danger empty:hidden">{{ failure() }}</p>
+      <div class="slip-end">
+        @if (!handedIn()) {
+          <button type="submit" class="slip-button" [disabled]="form().submitting()">
+            {{ form().submitting() ? 'Sending…' : 'Sign and send' }}
+          </button>
+        }
+        <app-signature class="sm:mr-auto" [signed]="handedIn()" />
       </div>
+      <p role="alert" class="text-lg text-danger empty:hidden">{{ failure() }}</p>
     </form>
   `,
 })
 export class KycForm {
+  /** Then it can still be read, but not changed. */
+  readonly handedIn = input(false);
+
   private readonly kyc = inject(KycService);
 
+  /** The date as it was typed, the day first. */
   private readonly details = signal<KycDetails>({ legalName: '', dateOfBirth: '', pan: '' });
 
   protected readonly form = form(
@@ -94,7 +111,13 @@ export class KycForm {
       required(details.legalName, { message: 'is required' });
       required(details.dateOfBirth, { message: 'is required' });
       required(details.pan, { message: 'is required' });
+      validate(details.dateOfBirth, ({ value }) =>
+        !value() || isoDate(value())
+          ? undefined
+          : { kind: 'date', message: 'must be a real date, with the day first' },
+      );
       pattern(details.pan, PERSONAL_PAN, { message: 'must look like ABCPE1234F' });
+      readOnly(details, { when: () => this.handedIn() });
     },
     {
       submission: {
@@ -108,11 +131,14 @@ export class KycForm {
   protected readonly failure = signal('');
 
   protected readonly showsError = showsError;
+  protected readonly NOT_DIGITS = /\D/g;
+  protected readonly NOT_LETTERS_OR_DIGITS = /[^a-z\d]/gi;
 
   private async send(): Promise<TreeValidationResult> {
     this.failure.set('');
     try {
-      await this.kyc.submit(this.details());
+      const details = this.details();
+      await this.kyc.submit({ ...details, dateOfBirth: isoDate(details.dateOfBirth)! });
       return;
     } catch (error) {
       if (!(error instanceof HttpErrorResponse)) {

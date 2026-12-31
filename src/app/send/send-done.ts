@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { SendService, Transfer } from './send-service';
-import { Signature } from './signature';
+import { Signature } from '../shared/signature';
 
 /** The money has moved: the slip is signed and torn out of the book, and its stub stays. */
 @Component({

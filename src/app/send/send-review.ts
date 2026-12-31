@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { SendService, Step, mayHavePaid } from './send-service';
-import { Signature } from './signature';
+import { Signature } from '../shared/signature';
 
 /** The finished slip: the last look before the money moves. */
 @Component({

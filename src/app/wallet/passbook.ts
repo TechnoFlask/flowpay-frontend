@@ -101,6 +101,7 @@ export function dayInIndia(instant: string | Date): string {
           {{ whenEmpty() }}
         </p>
       }
+      <div class="blank-lines" aria-hidden="true"></div>
     </div>
 
     <ng-content select="[foot]" />

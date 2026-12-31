@@ -256,7 +256,7 @@ describe('Home', () => {
   });
 
   it.each([
-    [{ status: 404, body: { code: 'NOT_FOUND' } }, 'Verify your identity'],
+    [{ status: 404, body: { code: 'NOT_FOUND' } }, 'Our stamp goes here'],
     [{ body: { status: 'SUBMITTED' } }, "We're checking your details"],
     [{ body: { status: 'VERIFIED' } }, 'Setting up your wallet'],
     [{ body: { status: 'REJECTED', rejection: { message: 'Link your PAN.' } } }, 'Link your PAN.'],
@@ -274,6 +274,34 @@ describe('Home', () => {
     await answer(KYC, application);
 
     expect(text()).toContain(message);
+  });
+
+  it('keeps what was filled in on the sheet once it is sent, and brings the stamp into sight', async () => {
+    const scrollIntoView = vi.fn();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    await answer(WALLET, noWallet);
+    await answer(KYC, { status: 404, body: {} });
+    const name = fixture.nativeElement.querySelector('#legalName');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    changes.next();
+    fixture.detectChanges();
+    await answer(KYC, { body: { status: 'SUBMITTED' } });
+    await answer(WALLET, noWallet);
+
+    expect(fixture.nativeElement.querySelector('#legalName')).toBe(name);
+    expect(name.readOnly).toBe(true);
+    expect(text()).toContain('Being checked');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+
+    changes.next();
+    fixture.detectChanges();
+    await answer(KYC, { body: { status: 'VERIFIED' } });
+    await answer(WALLET, noWallet);
+    expect(text()).toContain('Verified');
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it.each([
@@ -388,6 +416,17 @@ describe('Home', () => {
       fixture.detectChanges();
       await answerActivity({ items: [], nextCursor: null }, 200);
       expect(text()).toContain('Nothing here yet');
+    });
+
+    it('loads the application again after a failure, without being asked', async () => {
+      await answer(WALLET, noWallet);
+      await answer(KYC, { status: 503, body: {} });
+      expect(text()).toContain("couldn't load your application");
+
+      await vi.advanceTimersByTimeAsync(5000);
+      fixture.detectChanges();
+      await answer(KYC, { status: 404, body: {} });
+      expect(text()).toContain('Our stamp goes here');
     });
 
     it('checks every 30 seconds while waiting, and stops when there is a wallet', async () => {
