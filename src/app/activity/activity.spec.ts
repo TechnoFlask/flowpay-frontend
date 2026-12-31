@@ -59,6 +59,7 @@ describe('ActivityPage', () => {
   afterEach(() => {
     vi.useRealTimers();
     gateway.match(MONTHS);
+    gateway.match('/api/v1/wallets/me/contacts');
     gateway.verify();
   });
 

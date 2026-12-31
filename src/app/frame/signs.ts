@@ -42,6 +42,7 @@ export class Signs {
       { path: '/send', name: 'Send' },
       { path: '/top-ups', name: 'Add money' },
       { path: '/activity', name: 'Passbook' },
+      { path: '/people', name: 'People' },
     ].filter(({ path }) => canMoveMoney || !MOVING_MONEY.includes(path));
   });
 }

@@ -1,4 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, afterNextRender, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { ChequeBook } from '../wallet/cheque-book';
 import { LimitStub } from '../wallet/limit-stub';
 import { EarlierSlips } from './earlier-slips';
@@ -34,6 +35,14 @@ import { SendService, mayHavePaid } from './send-service';
 })
 export class Send {
   protected readonly sending = inject(SendService);
+
+  constructor() {
+    // From the address book. Not in the address, which ends up in histories and logs.
+    const to: unknown = inject(Router).currentNavigation()?.extras.state?.['to'];
+    if (typeof to === 'string' && this.sending.step().name === 'form') {
+      afterNextRender(() => this.sending.payTo(to));
+    }
+  }
 
   protected readonly title = computed(() => {
     const step = this.sending.step();

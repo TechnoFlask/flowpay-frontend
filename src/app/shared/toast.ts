@@ -1,4 +1,5 @@
 import { Component, Service, effect, inject, signal } from '@angular/core';
+import { Told } from '../wallet/told';
 
 const SHOWN_FOR_MS = 7000;
 
@@ -20,12 +21,15 @@ export class Toasts {
 /** A small paper note that slides in, on top of any page. */
 @Component({
   selector: 'app-toast',
+  imports: [Told],
   // Always there, because a screen reader only reads out what changes inside it.
   host: { class: 'toast-place', role: 'status' },
   template: `
     @for (toast of toasts.current() ? [toasts.current()!] : []; track toast) {
       <div class="toast" animate.enter="toast-in" animate.leave="toast-out">
-        <p class="min-w-0 text-lg leading-snug font-semibold break-words">{{ toast.text }}</p>
+        <p class="min-w-0 text-lg leading-snug font-semibold break-words">
+          <app-told [text]="toast.text" />
+        </p>
         <button
           type="button"
           aria-label="Close"

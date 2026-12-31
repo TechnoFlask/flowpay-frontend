@@ -53,6 +53,7 @@ describe('Home', () => {
   // Nothing was asked that the test didn't expect: above all, no KYC when the Wallet failed.
   afterEach(() => {
     gateway.match(({ url }) => url === ACTIVITY); // Has tests of its own, below.
+    gateway.match('/api/v1/wallets/me/contacts');
     gateway.verify();
   });
 

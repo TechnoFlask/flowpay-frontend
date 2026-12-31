@@ -32,13 +32,7 @@ test('two people open wallets, and one adds money and sends some to the other', 
 
   await test.step('Asha sends ₹120.50 to Ravi, who sees it arrive', async () => {
     await expect(balance(ravi)).toHaveText('₹0.00');
-    await asha.getByRole('link', { name: 'Send money' }).click();
-    await asha.getByLabel('Amount in rupees').fill('120.50');
-    await asha.getByLabel('to this handle').fill(ravisHandle);
-    await asha.getByLabel('a note they will see').fill('Lunch');
-    await asha.getByRole('button', { name: 'Review' }).click();
-    await asha.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(asha.getByRole('button', { name: 'New payment' })).toBeVisible();
+    await send(asha, ravisHandle, '120.50', 'Lunch');
 
     // Ravi's page is never touched or reloaded.
     await expect(balance(ravi)).toHaveText('₹120.50');
@@ -52,14 +46,52 @@ test('two people open wallets, and one adds money and sends some to the other', 
       await expect(page.getByRole('heading', { name: 'Passbook' })).toBeVisible();
     }
     await expect(rows(asha)).toHaveText([
-      new RegExp(`${name(ravisHandle)}.*You paid.*−₹120\\.50`),
+      new RegExp(`${name(ravisHandle)}.*−₹120\\.50.*“Lunch”`),
       /Added by card.*\+₹500\.00/,
     ]);
     await expect(rows(ravi)).toHaveText([
-      new RegExp(`${name(ashasHandle)}.*Paid you.*\\+₹120\\.50`),
+      new RegExp(`${name(ashasHandle)}.*\\+₹120\\.50.*“Lunch”`),
     ]);
   });
+
+  await test.step('Ravi writes down who paid him, for his eyes only', async () => {
+    await rows(ravi).first().click();
+    await ravi.getByLabel('Your name for').fill('Asha from work');
+    await ravi.getByRole('button', { name: 'Write it in' }).click();
+    await expect(rows(ravi).first()).toContainText('Asha from work');
+
+    await ravi.reload();
+    await expect(rows(ravi).first()).toContainText('Asha from work');
+    await asha.reload();
+    await expect(rows(asha)).toHaveCount(2);
+    await expect(asha.getByText('Asha from work')).toHaveCount(0);
+
+    await send(asha, ravisHandle, '10', 'Tea');
+    await expect(ravi.locator('app-toast')).toContainText('Asha from work');
+    await expect(rows(ravi)).toHaveCount(2);
+
+    await ravi.getByRole('link', { name: 'People', exact: true }).click();
+    await ravi.getByLabel('Find someone').fill('work');
+    await ravi.getByRole('link', { name: 'Pay Asha from work' }).click();
+    await expect(ravi.getByLabel('to this handle')).toHaveValue(ashasHandle.split('@')[0]);
+    await ravi.getByRole('link', { name: 'Passbook', exact: true }).click();
+
+    await rows(ravi).first().click();
+    await ravi.getByRole('button', { name: 'Cross it out' }).click();
+    await expect(rows(ravi).first()).not.toContainText('Asha from work');
+  });
 });
+
+/** Writes a payment, checks it, and sends it. Ends on the receipt. */
+async function send(page: Page, handle: string, amount: string, note: string): Promise<void> {
+  await page.getByRole('link', { name: 'Send', exact: true }).click();
+  await page.getByLabel('Amount in rupees').fill(amount);
+  await page.getByLabel('to this handle').fill(handle);
+  await page.getByLabel('a note they will see').fill(note);
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'New payment' })).toBeVisible();
+}
 
 /** Signs up someone new, in a browser of their own, and takes them through the identity check. */
 async function openWallet(browser: Browser, firstName: string): Promise<Page> {

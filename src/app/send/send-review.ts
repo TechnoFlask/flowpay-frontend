@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Handle } from '../shared/handle';
+import { Who } from '../wallet/who';
 import { Rupees } from '../shared/rupees';
 import { SendService, Step, mayHavePaid } from './send-service';
 import { Signature } from '../shared/signature';
@@ -8,7 +8,7 @@ import { Signature } from '../shared/signature';
 /** The finished slip: the last look before the money moves. */
 @Component({
   selector: 'app-send-review',
-  imports: [Handle, RouterLink, Rupees, Signature],
+  imports: [RouterLink, Rupees, Signature, Who],
   host: { class: 'grid grid-cols-[minmax(0,1fr)]' },
   template: `
     @let payment = review().payment;
@@ -20,10 +20,7 @@ import { Signature } from '../shared/signature';
         {{ payment | rupees }}
       </p>
       <p class="mt-6 text-lg opacity-70">to</p>
-      <app-handle
-        class="block text-xl font-semibold sm:text-3xl"
-        [handle]="payment.recipientHandle"
-      />
+      <app-who class="block text-xl font-semibold sm:text-3xl" [handle]="payment.recipientHandle" />
       @if (payment.note) {
         <p class="mt-6 text-lg opacity-70">for</p>
         <p class="text-xl break-words">{{ payment.note }}</p>

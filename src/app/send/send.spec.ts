@@ -206,6 +206,78 @@ describe('Send', () => {
       expect(slips().map((slip) => slip.ariaPressed)).toEqual(['false', 'true']);
     });
 
+    it('and every step after them, call people what the Customer calls them', async () => {
+      gateway.expectOne(ACTIVITY).flush({ items: [paid('calm.mango.04821', '120.00')] });
+      await settle();
+      gateway
+        .expectOne('/api/v1/wallets/me/contacts')
+        .flush({ contacts: [{ handle: 'calm.mango.04821@flowpay', name: 'Harry' }] });
+      await settle();
+      const inInk = () =>
+        [...page.querySelectorAll('.inked:not(input)')].map((name) => name.textContent);
+      expect(inInk()).toEqual(['Harry']);
+
+      slips()[0].click();
+      await settle();
+      expect(inInk()).toEqual(['Harry', 'Harry']);
+
+      type('amount', '500');
+      await review();
+      expect(page.querySelector('app-send-review app-who')!.textContent).toBe(
+        'Harrycalm.mango.04821',
+      );
+
+      await click('Send');
+      await answer(201, sent);
+      expect(page.querySelector('app-send-done app-who')!.textContent).toBe(
+        'Harrycalm.mango.04821',
+      );
+    });
+
+    it('give way to everyone who is found, by name or by handle', async () => {
+      const find = async (text: string) => {
+        const line = page.querySelector<HTMLInputElement>('#find-someone')!;
+        line.value = text;
+        line.dispatchEvent(new Event('input'));
+        await settle();
+        return line;
+      };
+      const handles = () => slips().map((slip) => slip.querySelector('app-handle')!.textContent);
+      gateway.expectOne(ACTIVITY).flush({
+        items: [paid('busy.kettle.07731', '100.00'), paid('calm.mango.04821', '120.00')],
+      });
+      await settle();
+      await find('hermione');
+      expect(page.querySelector('app-earlier-slips')!.textContent).toContain('still on their way');
+
+      gateway.expectOne('/api/v1/wallets/me/contacts').flush({
+        contacts: [
+          { handle: 'thriving.kettle.66401@flowpay', name: 'Hermione' },
+          { handle: 'calm.mango.04821@flowpay', name: 'Harry' },
+        ],
+      });
+      await settle();
+      expect(handles()).toEqual(['thriving.kettle.66401']);
+
+      // Also someone who was paid and never named.
+      let line = await find('kettle');
+      expect(handles()).toEqual(['thriving.kettle.66401', 'busy.kettle.07731']);
+      line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      expect(valueOf('recipientHandle')).toBe('');
+
+      // Enter is enough once only one is left.
+      line = await find('HERM');
+      line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      expect(valueOf('recipientHandle')).toBe('thriving.kettle.66401');
+
+      await find('nobody');
+      expect(page.querySelector('app-earlier-slips h2')!.textContent).toBe('No people found');
+      await find('');
+      expect(handles()).toEqual(['busy.kettle.07731', 'calm.mango.04821']);
+    });
+
     it('are left out when they cannot be loaded', async () => {
       gateway.expectOne(ACTIVITY).flush(null, { status: 503, statusText: 'down' });
       await settle();
@@ -291,10 +363,10 @@ describe('Send', () => {
     await click('Send');
     await answer(status, { code });
 
-    expect(page.querySelector('#handle-error')!.textContent).toContain(message);
+    expect(page.querySelector('#recipientHandle-error')!.textContent).toContain(message);
     type('recipientHandle', 'brave.comet.20417');
     await settle();
-    expect(page.querySelector('#handle-error')!.textContent.trim()).toBe('');
+    expect(page.querySelector('#recipientHandle-error')!.textContent.trim()).toBe('');
   });
 
   describe('without an answer', () => {

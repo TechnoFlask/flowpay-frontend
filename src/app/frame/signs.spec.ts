@@ -23,9 +23,9 @@ describe('Signs', () => {
     [...links].map((link) => link.textContent.trim());
 
   it.each([
-    ['here', { value: { status: 'OPEN' } }, ['Wallet', 'Send', 'Add money', 'Passbook']],
-    ['here', { value: { status: 'FROZEN' } }, ['Wallet', 'Passbook']],
-    ['failed', {}, ['Wallet', 'Send', 'Add money', 'Passbook']],
+    ['here', { value: { status: 'OPEN' } }, ['Wallet', 'Send', 'Add money', 'Passbook', 'People']],
+    ['here', { value: { status: 'FROZEN' } }, ['Wallet', 'Passbook', 'People']],
+    ['failed', {}, ['Wallet', 'Send', 'Add money', 'Passbook', 'People']],
     ['none', {}, []],
     ['unknown', {}, []],
   ] as const)('with a wallet that is %s %o: %o', async (state, wallet, expected) => {
@@ -37,6 +37,7 @@ describe('Signs', () => {
     ['/send', 'Send'],
     ['/top-ups/top-up-1', 'Add money'],
     ['/activity?month=2026-12', 'Passbook'],
+    ['/people', 'People'],
   ])('marks where %s is', async (url, name) => {
     const links = await open({ state: 'here', value: { status: 'OPEN' } }, url);
     const marked = [...links].filter((link) => link.getAttribute('aria-current') === 'page');

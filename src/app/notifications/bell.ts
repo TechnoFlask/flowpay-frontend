@@ -1,14 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Handle } from '../shared/handle';
+import { Told } from '../wallet/told';
 import { justPrinted } from '../shared/just-printed';
 import { NotificationService } from './notification-service';
 
 /** A bell that prints the Customer's notifications on a strip of receipt paper. */
 @Component({
   selector: 'app-bell',
-  imports: [DatePipe, Handle, RouterLink],
+  imports: [DatePipe, RouterLink, Told],
   host: {
     '(document:click)': 'closeFromOutside($event)',
     '(keydown.escape)': 'closeWithKey()',
@@ -65,13 +65,7 @@ import { NotificationService } from './notification-service';
                         class="text-lg leading-snug break-words"
                         [class.font-semibold]="!notification.readAt"
                       >
-                        @for (part of parts(notification.body); track $index) {
-                          @if ($odd) {
-                            <app-handle [handle]="part" />
-                          } @else {
-                            <span>{{ part }}</span>
-                          }
-                        }
+                        <app-told [text]="notification.body" />
                       </p>
                       <p class="mt-1 flex items-center justify-between text-on-accent/75">
                         {{ notification.occurredAt | date: 'd MMM y, h:mm a' : '+0530' }}
@@ -135,10 +129,5 @@ export class Bell {
       this.toggle();
       this.bell().nativeElement.focus();
     }
-  }
-
-  /** Every second part is a handle. */
-  protected parts(body: string): string[] {
-    return body.split(/([a-z]+\.[a-z]+\.\d+@flowpay)/);
   }
 }

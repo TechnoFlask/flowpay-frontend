@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, signal } from '@angular/core';
-import { Handle } from '../shared/handle';
+import { Who } from './who';
 import { justPrinted } from '../shared/just-printed';
 import { Rupees } from '../shared/rupees';
 import { Activity } from './activity-service';
@@ -20,7 +20,7 @@ export function dayInIndia(instant: string | Date): string {
  */
 @Component({
   selector: 'app-passbook',
-  imports: [DatePipe, Handle, PassbookSlip, Rupees],
+  imports: [DatePipe, PassbookSlip, Rupees, Who],
   host: { class: 'passbook' },
   template: `
     <ng-content />
@@ -43,15 +43,12 @@ export function dayInIndia(instant: string | Date): string {
                   type="button"
                   [attr.aria-expanded]="isOpen"
                   (click)="toggle(id)"
-                  class="flex min-h-17 w-full text-left cursor-pointer items-center justify-between gap-3 py-2.5 pr-3 pl-3.5 -outline-offset-2 outline-on-accent hover:bg-on-accent/5 sm:pr-5"
+                  class="grid min-h-17 w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] content-center items-center gap-x-3 py-2.5 pr-3 pl-3.5 text-left -outline-offset-2 outline-on-accent hover:bg-on-accent/5 sm:pr-5"
                 >
                   <span class="min-w-0">
                     <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-snug">
                       @if (entry.handle) {
-                        <app-handle
-                          class="min-w-0 font-semibold break-words"
-                          [handle]="entry.handle"
-                        />
+                        <app-who class="min-w-0 font-semibold" [handle]="entry.handle" />
                       } @else {
                         <span class="font-semibold">{{ entry.title }}</span>
                       }
@@ -64,7 +61,7 @@ export function dayInIndia(instant: string | Date): string {
                     }
                   </span>
                   <span
-                    class="ml-auto shrink-0 text-xl font-bold tabular-nums"
+                    class="text-xl font-bold tabular-nums @lg:row-span-2"
                     [class.@3xl:mr-38]="entry.sign === '−'"
                     [class.text-received]="entry.moved && entry.sign === '+'"
                     [class.text-on-accent/70]="!entry.moved"
@@ -74,7 +71,14 @@ export function dayInIndia(instant: string | Date): string {
                       entry.movement.amount | rupees
                     }}
                   </span>
-                  <span class="fold-mark" aria-hidden="true"></span>
+                  <span class="fold-mark @lg:row-span-2" aria-hidden="true"></span>
+                  @if (entry.movement.note; as note) {
+                    <!-- Under the amount too, where the page is too narrow for both side by side. -->
+                    <span
+                      class="col-span-3 leading-snug break-words text-on-accent/75 @lg:col-span-1 @lg:col-start-1"
+                      >“{{ note }}”</span
+                    >
+                  }
                 </button>
                 <div
                   class="feed"
@@ -173,14 +177,14 @@ const NOT_FINISHED = { text: 'Not finished', look: 'text-on-accent border-dashed
 const ON_HOLD = { text: 'On hold', look: 'text-thing' };
 
 function wording(movement: Activity): Partial<Entry> {
-  const { kind, direction, status, declineReason } = movement;
+  const { kind, direction, status, declineReason, note } = movement;
   switch (kind) {
     case 'TRANSFER': {
       const handle = movement.counterpartyHandle?.split('@')[0];
       if (status === 'DECLINED') {
         return { handle, text: reason(declineReason), stamp: DECLINED };
       }
-      return { handle, text: direction === 'IN' ? 'Paid you' : 'You paid' };
+      return { handle, text: note ? undefined : direction === 'IN' ? 'Paid you' : 'You paid' };
     }
     case 'FUNDING':
       switch (status) {

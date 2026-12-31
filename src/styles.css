@@ -31,6 +31,8 @@
   --color-accent: #ebd9b4;
   --color-on-accent: #14223b;
   --color-bezel: #0a1120;
+  /* What the Customer wrote on paper. */
+  --color-pen: #1f3a8a;
 
   /* Banknotes. */
   --color-note-100: #b3a6d3;
@@ -81,6 +83,9 @@
 }
 
 @utility slip-input {
+  &::-webkit-search-cancel-button {
+    @apply cursor-pointer;
+  }
   @apply w-full min-w-0 bg-transparent caret-on-accent outline-none placeholder:text-on-accent/35;
 }
 
@@ -274,6 +279,17 @@
 @utility signature {
   @apply px-2 text-5xl leading-none break-words sm:text-6xl;
   font-family: 'Herr Von Muellerhoff', cursive;
+}
+
+/* In the Customer's own hand, but easy to read, in Hindi too. */
+@utility inked {
+  @apply font-normal text-pen placeholder:text-pen/55;
+  font-family: 'Kalam', cursive;
+}
+
+/* What can be done with a line in ink. */
+@utility ink-link {
+  @apply shrink-0 cursor-pointer font-semibold whitespace-nowrap text-on-accent underline underline-offset-4 outline-on-accent disabled:cursor-default disabled:opacity-60;
 }
 
 /* Written from left to right. The strokes reach out of their line. */
@@ -488,6 +504,19 @@
   }
 }
 
+/* Down the right of the address book: a tab for every letter somebody's name starts with. */
+@utility letter-tabs {
+  @apply flex w-9 flex-col gap-1 py-4 sm:w-11;
+}
+
+@utility letter-tab {
+  @apply min-h-8 cursor-pointer rounded-r-lg bg-accent/70 text-lg font-semibold text-on-accent -outline-offset-2 outline-on-accent hover:bg-accent/85;
+
+  &[aria-pressed='true'] {
+    @apply bg-accent font-bold;
+  }
+}
+
 /* The page that is open, with the edges of the ones below it. */
 @utility book-pages {
   @apply grid perspective-[120rem] perspective-origin-top;
@@ -619,7 +648,7 @@
 }
 
 @utility signs-row {
-  @apply flex justify-center max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:gap-1.5 max-sm:border-t-4 max-sm:border-double max-sm:border-accent max-sm:bg-panel max-sm:px-2 max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:gap-7;
+  @apply flex justify-center max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:gap-1 max-sm:border-t-4 max-sm:border-double max-sm:border-accent max-sm:bg-panel max-sm:px-1.5 max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:gap-3 md:gap-7;
 
   /* The page ends above them. */
   :root:has(&) {
@@ -628,7 +657,7 @@
 }
 
 @utility sign {
-  @apply relative grid place-items-center rounded-xs bg-panel text-center font-semibold whitespace-nowrap text-accent outline-offset-4 max-sm:flex-auto max-sm:px-1.5 max-sm:py-2.5 max-sm:text-sm sm:h-10 sm:translate-y-4 sm:px-5 sm:text-lg sm:hover:translate-y-5;
+  @apply relative grid place-items-center rounded-xs bg-panel text-center font-semibold whitespace-nowrap text-accent outline-offset-4 max-sm:flex-auto max-sm:px-1 max-sm:py-2.5 max-sm:text-sm max-[22rem]:text-xs sm:h-10 sm:translate-y-4 sm:px-5 sm:text-lg sm:hover:translate-y-5;
   box-shadow:
     inset 0 0 0 0.2rem var(--color-panel),
     inset 0 0 0 0.27rem rgb(235 217 180 / 0.7),

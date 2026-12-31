@@ -13,6 +13,7 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { problemCode } from '../core/latest';
 import { LONGEST_WAIT_MS, sendAgain } from '../core/send-again';
 import { AMOUNT } from '../shared/amount-field';
+import { HANDLE, HANDLE_LOOK } from '../shared/handle-field';
 import { fieldErrors } from '../shared/field-errors';
 import { Money, rupees } from '../shared/rupees';
 import { Payment, UnfinishedPayment } from '../wallet/unfinished-payment';
@@ -50,9 +51,6 @@ type Review = Extract<Step, { name: 'review' }>;
 
 const NOTHING_YET = { recipientHandle: '', amount: '', note: '' };
 
-/** The same rules as the backend's, except that `@flowpay` may be left out. */
-const HANDLE = /^\s*[a-z0-9.]{3,32}(@flowpay)?\s*$/i;
-
 /** Sending money: a form, a review, and an answer. One of these lives as long as the page is open. */
 @Service({ autoProvided: false })
 export class SendService {
@@ -70,7 +68,7 @@ export class SendService {
     this.details,
     (details) => {
       required(details.recipientHandle, { message: 'is required' });
-      pattern(details.recipientHandle, HANDLE, { message: 'must look like calm.mango.04821' });
+      pattern(details.recipientHandle, HANDLE, { message: HANDLE_LOOK });
       required(details.amount, { message: 'is required' });
       pattern(details.amount, AMOUNT, { message: 'must look like 500 or 499.50' });
       maxLength(details.note, 100, { message: 'must be at most 100 characters' });
@@ -121,6 +119,8 @@ export class SendService {
 
   payTo(handle: string): void {
     this.form.recipientHandle().value.set(handle);
+    // On to what is still to be written.
+    (this.details().amount ? this.form.note : this.form.amount)().focusBoundControl();
   }
 
   change(): void {

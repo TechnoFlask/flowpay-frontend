@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Handle } from '../shared/handle';
+import { Who } from '../wallet/who';
 import { Rupees } from '../shared/rupees';
 import { SendService, Transfer } from './send-service';
 import { Signature } from '../shared/signature';
@@ -8,7 +8,7 @@ import { Signature } from '../shared/signature';
 /** The money has moved: the slip is signed and torn out of the book, and its stub stays. */
 @Component({
   selector: 'app-send-done',
-  imports: [Handle, RouterLink, Rupees, Signature],
+  imports: [RouterLink, Rupees, Signature, Who],
   host: { class: 'block pb-4' },
   template: `
     <section role="status" class="cheque torn-off">
@@ -16,7 +16,7 @@ import { Signature } from '../shared/signature';
         {{ transfer().amount | rupees }}
       </p>
       <p class="mt-6 text-lg opacity-70">to</p>
-      <app-handle
+      <app-who
         class="block text-xl font-semibold sm:text-3xl"
         [handle]="transfer().counterpartyHandle"
       />

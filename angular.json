@@ -34,6 +34,7 @@
             "styles": [
               "@fontsource-variable/anek-latin/wght.css",
               "@fontsource/herr-von-muellerhoff/latin.css",
+              "@fontsource/kalam/400.css",
               "src/styles.css"
             ]
           },

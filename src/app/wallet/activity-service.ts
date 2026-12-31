@@ -18,6 +18,8 @@ export interface Activity {
   status: 'PENDING' | 'COMPLETED' | 'DECLINED' | 'HELD' | 'RELEASED' | 'LOST';
   declineReason?: string | null;
   counterpartyHandle?: string | null;
+  /** The sender's, on a `TRANSFER`. */
+  note?: string | null;
   occurredAt: string;
   /** For a `DISPUTE_HOLD`, the disputed Top-up. */
   fundingId?: string | null;

@@ -1,16 +1,17 @@
-import { Component, ElementRef, effect, inject, input, viewChild } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { FormField, FormRoot } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
+import { ContactService } from '../wallet/contact-service';
 import { AmountField } from '../shared/amount-field';
 import { FieldError, showsError } from '../shared/field-error';
-import { Handle } from '../shared/handle';
+import { HandleField } from '../shared/handle-field';
 import { SendService } from './send-service';
 import { Signature } from '../shared/signature';
 
 /** The slip, still being written: how much, and to whom. */
 @Component({
   selector: 'app-send-form',
-  imports: [AmountField, FieldError, FormField, FormRoot, Handle, RouterLink, Signature],
+  imports: [AmountField, FieldError, FormField, FormRoot, HandleField, RouterLink, Signature],
   host: { class: 'grid grid-cols-[minmax(0,1fr)]' },
   template: `
     <form [formRoot]="form" class="cheque flex flex-col">
@@ -22,34 +23,17 @@ import { Signature } from '../shared/signature';
 
       <app-amount-field [field]="form.amount" />
 
-      <label for="recipientHandle" class="mt-6 block text-lg opacity-70">
-        to<span class="sr-only"> this handle</span>
-      </label>
-      <!-- An input can't colour parts of its text: it is clear, and lies over the same text in colour. -->
-      <div
-        class="slip-line grid text-xl font-semibold lowercase *:col-start-1 *:row-start-1 sm:text-3xl"
-      >
-        <app-handle
-          #inColour
-          aria-hidden="true"
-          class="overflow-hidden whitespace-pre"
-          [handle]="form.recipientHandle().value()"
-        />
-        <input
-          #typed
-          id="recipientHandle"
-          class="slip-input text-transparent lowercase"
-          placeholder="calm.mango.04821"
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-          aria-describedby="handle-error"
-          [attr.aria-invalid]="showsError(form.recipientHandle)"
-          [formField]="form.recipientHandle"
-          (scroll)="colours().nativeElement.scrollLeft = typed.scrollLeft"
-        />
+      <div class="mt-6 flex items-baseline justify-between gap-4">
+        <label for="recipientHandle" class="text-lg opacity-70">
+          to<span class="sr-only"> this handle</span>
+        </label>
+        <!-- The stub with the search is beside the slip, but on a phone it is a long way down. -->
+        <label for="find-someone" class="ink-link lg:hidden">Find someone</label>
       </div>
-      <app-field-error id="handle-error" label="Handle" [field]="form.recipientHandle" />
+      @if (name(); as name) {
+        <p role="status" class="inked text-xl break-words sm:text-3xl">{{ name }}</p>
+      }
+      <app-handle-field inputId="recipientHandle" [field]="form.recipientHandle" />
 
       <label for="note" class="mt-6 block text-lg opacity-70">
         for<span class="sr-only"> (a note they will see, optional)</span>
@@ -81,21 +65,12 @@ export class SendForm {
   /** Why the last attempt was refused. */
   readonly refusal = input<string>();
 
-  protected readonly colours = viewChild.required('inColour', { read: ElementRef });
   protected readonly form = inject(SendService).form;
   protected readonly showsError = showsError;
 
-  constructor() {
-    // A copied handle brings its ending along. Every handle has the same one, so nobody has to see it.
-    effect(() => {
-      const handle = this.form.recipientHandle().value;
-      if (/@flowpay\s*$/i.test(handle())) {
-        handle.set(
-          handle()
-            .replace(/@flowpay\s*$/i, '')
-            .trim(),
-        );
-      }
-    });
-  }
+  private readonly contacts = inject(ContactService);
+  /** Who the handle belongs to, if the Customer has named them. */
+  protected readonly name = computed(() =>
+    this.contacts.nameOf(this.form.recipientHandle().value().trim().toLowerCase()),
+  );
 }

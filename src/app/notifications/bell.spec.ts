@@ -8,6 +8,7 @@ import { Bell } from './bell';
 import { Notification } from './notification-service';
 
 const NOTIFICATIONS = '/api/v1/notifications';
+const CONTACTS = '/api/v1/wallets/me/contacts';
 
 const received = (id: string, readAt: string | null = null): Notification => ({
   id,
@@ -39,7 +40,10 @@ describe('Bell', () => {
     gateway = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });
-  afterEach(() => gateway.verify());
+  afterEach(() => {
+    gateway.match(CONTACTS);
+    gateway.verify();
+  });
 
   async function answer(
     items: Notification[] | 'failed',
@@ -183,6 +187,22 @@ describe('Bell', () => {
       `We couldn't send ₹1.00 to a.b.1@flowpay. Note: "<b>hi</b>"`,
     );
     expect(page.querySelectorAll('li app-handle').length).toBe(1);
+  });
+
+  it('calls people what the Customer calls them, but trusts no handle inside a note', async () => {
+    const body =
+      'calm.mango.04821@flowpay sent you ₹1.00. Note: "calm.mango.04821@flowpay owes you"';
+    await answer([{ ...received('x', READ), body }]);
+    gateway
+      .expectOne(CONTACTS)
+      .flush({ contacts: [{ handle: 'calm.mango.04821@flowpay', name: 'Harry' }] });
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(page.querySelector('li p')!.textContent.trim()).toBe(
+      'Harry calm.mango.04821 sent you ₹1.00. Note: "calm.mango.04821@flowpay owes you"',
+    );
+    expect(page.querySelectorAll('li .inked').length).toBe(1);
   });
 
   describe('when money arrives', () => {

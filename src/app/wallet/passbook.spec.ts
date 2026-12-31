@@ -24,6 +24,8 @@ const dispute: Activity = {
   fundingId: 'top-up-9',
 };
 
+const CONTACTS = '/api/v1/wallets/me/contacts';
+
 describe('Passbook', () => {
   let fixture: ComponentFixture<Passbook>;
   let page: HTMLElement;
@@ -38,11 +40,16 @@ describe('Passbook', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    gateway.match(CONTACTS);
     gateway.verify();
   });
 
   function show(...activity: Activity[]) {
     fixture.componentRef.setInput('activity', activity);
+    fixture.detectChanges();
+  }
+  async function settle() {
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
   const stamp = () => page.querySelector('.stamp')?.textContent;
@@ -96,39 +103,37 @@ describe('Passbook', () => {
     }
     async function answer(body: object, status = 200) {
       gateway.expectOne('/api/v1/transfers/one').flush(body, { status, statusText: 'answer' });
-      await Promise.resolve();
-      fixture.detectChanges();
+      await settle();
     }
     const slip = () => page.querySelector('app-passbook-slip')!.textContent;
 
-    it('is not loaded before its row is unfolded', () => {
+    const overLimit: Activity = {
+      ...youPaid,
+      status: 'DECLINED',
+      declineReason: 'WALLET_TRANSFER_MAXIMUM_EXCEEDED',
+    };
+
+    it('has the exact time and the id, and has nothing to load', () => {
       show(paidYou);
-
-      gateway.expectNone('/api/v1/transfers/one');
       expect(page.querySelector('app-passbook-slip')).toBeNull();
-    });
+      press();
 
-    it('has the note, the exact time and the id', async () => {
-      unfold(paidYou);
-      expect(slip()).toContain('One moment…');
-      await answer({ note: 'Lunch' });
-
-      expect(slip()).toContain('“Lunch”');
       expect(slip()).toContain('30 December 2026, 12:00 PM');
       expect(slip()).toContain('Payment id one');
       expect(page.querySelector('a')).toBeNull();
     });
 
     it('can be put away, out of reach, and comes back without loading again', async () => {
-      unfold(paidYou);
-      await answer({ note: 'Lunch' });
+      unfold(overLimit);
+      expect(slip()).toContain('One moment…');
+      await answer({ limitValue: inr('5000.00') });
 
       press();
       expect(row().getAttribute('aria-expanded')).toBe('false');
       expect(page.querySelector('app-passbook-slip')!.closest('[inert]')).not.toBeNull();
 
       press();
-      expect(slip()).toContain('“Lunch”');
+      expect(slip()).toContain('₹5,000.00');
       expect(page.querySelector('app-passbook-slip')!.closest('[inert]')).toBeNull();
     });
 
@@ -150,12 +155,12 @@ describe('Passbook', () => {
     });
 
     it('stays as it is, and loads nothing again, when the list is refreshed', async () => {
-      unfold(paidYou);
-      await answer({ note: 'Lunch' });
+      unfold(overLimit);
+      await answer({ limitValue: inr('5000.00') });
 
-      show({ ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00+05:30' }, { ...paidYou });
+      show({ ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00+05:30' }, { ...overLimit });
 
-      expect(slip()).toContain('“Lunch”');
+      expect(slip()).toContain('₹5,000.00');
       expect(page.querySelectorAll('[aria-expanded=true]').length).toBe(1);
     });
 
@@ -164,22 +169,21 @@ describe('Passbook', () => {
       ['WALLET_OUTFLOW_LIMIT_EXCEEDED', '₹5,000.00 in any 24 hours.'],
     ])('says which limit was in the way: %s', async (declineReason, limit) => {
       unfold({ ...youPaid, status: 'DECLINED', declineReason });
-      await answer({ note: null, limitValue: inr('5000.00') });
+      await answer({ limitValue: inr('5000.00') });
 
-      expect(slip()).toContain('No note with this one.');
       expect(slip().replace(/\s+/g, ' ')).toContain(`The most you could send was ${limit}`);
     });
 
     it('fails alone, and can be tried again', async () => {
-      unfold(paidYou);
+      unfold(overLimit);
       await answer({}, 503);
-      expect(slip()).toContain("We couldn't load the note.");
+      expect(slip()).toContain("We couldn't load the limit.");
       expect(slip()).toContain('Payment id one');
 
-      page.querySelector<HTMLElement>('app-passbook-slip button')!.click();
+      page.querySelector<HTMLElement>('app-passbook-slip [role=alert] button')!.click();
       fixture.detectChanges();
-      await answer({ note: 'Lunch' });
-      expect(slip()).toContain('“Lunch”');
+      await answer({ limitValue: inr('5000.00') });
+      expect(slip()).toContain('₹5,000.00');
     });
 
     it.each<[string, Activity, string | undefined]>([
@@ -191,6 +195,144 @@ describe('Passbook', () => {
       unfold(movement);
 
       expect(page.querySelector('a')?.getAttribute('href')).toBe(address);
+    });
+  });
+
+  it('shows the note in the row, beside the reason if there is one', () => {
+    show({ ...paidYou, note: 'Lunch' });
+    expect(page.textContent).toContain('“Lunch”');
+    expect(page.textContent).not.toContain('Paid you');
+
+    show({
+      ...youPaid,
+      note: 'Lunch',
+      status: 'DECLINED',
+      declineReason: 'WALLET_INSUFFICIENT_MAIN_BALANCE',
+    });
+    expect(page.textContent).toContain("You didn't have enough money");
+    expect(page.textContent).toContain('“Lunch”');
+  });
+
+  describe('a name for somebody', () => {
+    const HANDLE = 'calm.mango.04821@flowpay';
+    const twice = [paidYou, { ...youPaid, id: 'two' }];
+    const names = () =>
+      [...page.querySelectorAll('li .inked:not(input)')].map((n) => n.textContent);
+    const line = () => page.querySelector<HTMLInputElement>('app-name-line input')!;
+    const button = (label: string) =>
+      [...page.querySelectorAll<HTMLButtonElement>('app-name-line button')].find(
+        (b) => b.textContent.trim() === label,
+      );
+
+    async function open(...contacts: { handle: string; name: string }[]) {
+      show(...twice);
+      gateway.expectOne(CONTACTS).flush({ contacts });
+      await settle();
+      page.querySelector<HTMLElement>('[aria-expanded]')!.click();
+      fixture.detectChanges();
+    }
+    function write(name: string) {
+      line().value = name;
+      line().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+    function send() {
+      page.querySelector('app-name-line form')!.dispatchEvent(new Event('submit'));
+    }
+    async function answered(method: string, status = 204, body: object | null = null) {
+      const call = gateway.expectOne({ method, url: `${CONTACTS}/${HANDLE}` });
+      call.flush(body, { status, statusText: 'answer' });
+      await settle();
+      return call.request.body;
+    }
+
+    it('is written once and stands in every row, over the handle', async () => {
+      await open();
+      expect(names()).toEqual([]);
+      expect(button('Write it in')).toBeUndefined();
+
+      write('  Harry\tJ ');
+      button('Write it in')!.click();
+      expect(await answered('PUT')).toEqual({ name: 'Harry J' });
+
+      expect(names()).toEqual(['Harry J', 'Harry J']);
+      expect(page.querySelector('li app-handle')!.textContent).toBe('calm.mango.04821');
+      expect(line().value).toBe('Harry J');
+      expect(button('Write it in')).toBeUndefined();
+    });
+
+    it('can be changed, and crossed out', async () => {
+      await open({ handle: HANDLE, name: 'Harry' });
+      write('Potter');
+      send();
+      expect(await answered('PUT')).toEqual({ name: 'Potter' });
+      expect(names()).toEqual(['Potter', 'Potter']);
+
+      button('Cross it out')!.click();
+      await answered('DELETE');
+      expect(names()).toEqual([]);
+      expect(line().value).toBe('');
+    });
+
+    it('is crossed out by an empty line too', async () => {
+      await open({ handle: HANDLE, name: 'Harry' });
+      write('  ');
+      send();
+      await answered('DELETE');
+
+      expect(names()).toEqual([]);
+    });
+
+    it('sends nothing when nothing changed, and only one request at a time', async () => {
+      await open({ handle: HANDLE, name: 'Harry' });
+      send();
+      await settle();
+      gateway.expectNone(`${CONTACTS}/${HANDLE}`);
+
+      write('Potter');
+      send();
+      send();
+      await answered('PUT');
+    });
+
+    it.each([
+      [503, 'SERVICE_UNAVAILABLE', 'Try again.'],
+      [422, 'VALIDATION_FAILED', "can't be written here"],
+      [422, 'WALLET_TOO_MANY_CONTACTS', 'Cross one out first'],
+    ])('keeps what was typed when it fails: %s %s', async (status, code, words) => {
+      await open({ handle: HANDLE, name: 'Harry' });
+      write('Potter');
+      send();
+      await answered('PUT', status, { code });
+
+      expect(page.querySelector('app-name-line [role=status]')!.textContent).toContain(words);
+      expect(line().value).toBe('Potter');
+      expect(names()).toEqual(['Harry', 'Harry']);
+    });
+
+    it('is not lost while it is being written and the list is refreshed', async () => {
+      await open();
+      write('Har');
+      show({ ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00+05:30' }, ...twice);
+
+      expect(line().value).toBe('Har');
+    });
+
+    it('goes by the handle until the names can be loaded', async () => {
+      show(paidYou);
+      gateway.expectOne(CONTACTS).flush(null, { status: 503, statusText: 'down' });
+      await settle();
+
+      expect(names()).toEqual([]);
+      expect(page.querySelector('li app-handle')!.textContent).toContain('calm.mango.04821');
+
+      // One written meanwhile is there at once.
+      page.querySelector<HTMLElement>('[aria-expanded]')!.click();
+      fixture.detectChanges();
+      write('Harry');
+      send();
+      await answered('PUT');
+      expect(names()).toEqual(['Harry']);
     });
   });
 
