@@ -121,7 +121,7 @@ describe('App', () => {
       .flush(null, { status: 503, statusText: 'down' });
     await fixture.whenStable();
 
-    expect(page.querySelector('header + [role=alert]')?.textContent).toContain(
+    expect(page.querySelector('[role=alert]:not(app-bell *, main *)')?.textContent).toContain(
       "You're still logged in",
     );
   });

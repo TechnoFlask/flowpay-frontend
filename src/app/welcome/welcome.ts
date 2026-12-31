@@ -11,7 +11,7 @@ import { YourHandle } from './your-handle';
 @Component({
   selector: 'app-welcome',
   imports: [HowItWorks, LivePayment, PageFooter, StartLinks, YourHandle],
-  host: { class: 'block space-y-20 sm:space-y-28' },
+  host: { class: 'block space-y-20 pt-5 sm:space-y-28 sm:pt-8' },
   template: `
     @if (problem) {
       <p role="alert" class="mb-4 rounded-xl bg-card px-5 py-4">{{ problem }}</p>

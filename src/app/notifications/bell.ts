@@ -17,8 +17,8 @@ import { NotificationService } from './notification-service';
     <button
       #bell
       type="button"
-      class="relative grid size-11 cursor-pointer place-items-center rounded-full hover:bg-card"
-      [class.bg-card]="isOpen()"
+      class="relative grid size-11 cursor-pointer place-items-center rounded-full hover:bg-on-panel/10"
+      [class.bg-on-panel/10]="isOpen()"
       [attr.aria-label]="service.hasUnread() ? 'Notifications, some unread' : 'Notifications'"
       [attr.aria-expanded]="isOpen()"
       (click)="toggle()"
@@ -32,7 +32,7 @@ import { NotificationService } from './notification-service';
       </svg>
       @if (service.hasUnread()) {
         <span
-          class="absolute top-2 right-2 size-3 rounded-full border-2 border-page bg-danger"
+          class="absolute top-2 right-2 size-3 rounded-full border-2 border-panel bg-danger"
         ></span>
       }
     </button>
