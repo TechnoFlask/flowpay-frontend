@@ -134,6 +134,32 @@ describe('TopUpPage', () => {
     expect(text()).toContain('Payment received');
   });
 
+  it('is stamped and torn off once the money is in the wallet, and not before', async () => {
+    const slip = () => (fixture.nativeElement as HTMLElement).querySelector('.cheque')!;
+    await answer({ state: 'PAID' });
+    expect(text()).not.toContain('Paid in');
+    expect(slip().className).not.toContain('torn-off');
+
+    await pass(5);
+    await answer({ state: 'FUNDED' });
+    expect(text()).toContain('Paid in');
+    expect(slip().className).toContain('torn-off');
+  });
+
+  it('shows on the stub what the balance will be, until the card is charged', async () => {
+    await answer({ state: 'AWAITING_PAYMENT', clientSecret: 'secret-1' });
+    gateway.expectOne(WALLET).flush({ mainBalance: { amount: '1700.50', currency: 'INR' } });
+    await pass(0);
+    const stub = () => (fixture.nativeElement as HTMLElement).querySelector('.stub')!.textContent;
+    expect(stub()).toContain('₹1,700.50');
+    expect(stub()).toContain('₹2,200.50');
+
+    fixture.debugElement.query(By.directive(CardForm)).componentInstance.charged.emit();
+    fixture.detectChanges();
+    expect(stub()).toContain('₹1,700.50');
+    expect(stub()).not.toContain('After this');
+  });
+
   it("says when there is none, or when it is someone else's", async () => {
     await answer({}, 404);
 

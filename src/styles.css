@@ -31,6 +31,11 @@
   --color-accent: #ebd9b4;
   --color-on-accent: #14223b;
   --color-bezel: #0a1120;
+
+  /* Banknotes. */
+  --color-note-100: #b3a6d3;
+  --color-note-500: #a5b8a0;
+  --color-note-1000: #dd9f86;
 }
 
 /* color-scheme picks the side of light-dark(). Without a choice, the device decides. */
@@ -60,28 +65,18 @@
   @apply mt-1.5 block h-12 w-full rounded-xl border border-quiet bg-page px-4 text-lg aria-invalid:border-danger;
 }
 
-/* What a payment slip lies on. Navy in light mode too, so everything on it has its dark-mode colours. */
-@utility desk {
-  @apply grid gap-12 rounded-3xl bg-panel px-4 py-8 text-on-panel scheme-dark sm:p-12 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:p-16;
-}
-
 /* Torn off along the bottom. */
 @utility torn {
   mask: radial-gradient(0.4rem at 50% 100%, transparent 97%, black) center / 1.4rem 100% round;
 }
 
-/* A payment slip: sand paper in light and dark. */
-@utility slip {
-  @apply torn rounded-t-2xl bg-accent px-5 pt-7 pb-10 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-12;
-}
-
 @utility slip-button {
-  @apply cursor-pointer rounded-xl bg-on-accent px-8 py-3 text-lg font-semibold text-accent outline-on-accent hover:opacity-90 disabled:cursor-default disabled:opacity-60;
+  @apply cursor-pointer rounded-xl bg-on-accent px-4 py-3 text-center font-semibold whitespace-nowrap text-accent outline-on-accent hover:opacity-90 disabled:cursor-default disabled:opacity-60 sm:px-8 sm:text-lg;
 }
 
 /* What else can be done with a slip, beside its button. */
 @utility slip-link {
-  @apply cursor-pointer rounded-xl px-6 py-3 text-lg font-medium outline-on-accent hover:bg-on-accent/10 disabled:cursor-default disabled:opacity-60;
+  @apply cursor-pointer rounded-xl px-2 py-3 text-center font-medium whitespace-nowrap outline-on-accent hover:bg-on-accent/10 disabled:cursor-default disabled:opacity-60 sm:px-6 sm:text-lg;
 }
 
 /* A line to write on. */
@@ -100,6 +95,38 @@
 
   & > :nth-child(2) {
     @apply min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1;
+  }
+  /* A stub alone is as long as its slip. */
+  & > :first-child:nth-last-child(2) {
+    @apply lg:row-span-2;
+  }
+}
+
+/* What can be done once the slip is gone: on the cover, side by side on any phone. */
+@utility cover-button {
+  @apply flex-1 rounded-xl bg-accent px-2 py-3 text-center text-lg font-semibold whitespace-nowrap text-on-accent outline-accent hover:opacity-90 sm:flex-none sm:px-6;
+}
+
+@utility cover-link {
+  @apply flex-1 cursor-pointer rounded-xl px-2 py-3 text-center text-lg font-medium whitespace-nowrap outline-accent hover:bg-on-panel/10 sm:flex-none sm:px-6;
+}
+
+/* A note to pay in. It lifts under the pointer, and goes up to the amount when tapped. */
+@utility banknote {
+  @apply grid aspect-[2/1] cursor-pointer place-items-center rounded-md text-xl font-bold tabular-nums shadow-md shadow-on-accent/25 outline-on-accent hover:-translate-y-1 active:-translate-y-4 disabled:translate-y-0 disabled:cursor-default disabled:opacity-35 disabled:shadow-none sm:text-3xl;
+  background-image: radial-gradient(
+    circle at 50% 50%,
+    rgb(255 255 255 / 0.45) 0 32%,
+    transparent 33%
+  );
+  box-shadow:
+    inset 0 0 0 0.25rem rgb(255 255 255 / 0.35),
+    0 0.2rem 0.4rem rgb(20 34 59 / 0.3);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      translate 0.18s ease-out,
+      opacity 0.3s;
   }
 }
 
@@ -376,6 +403,22 @@
 /* A rubber stamp, never quite straight. Its colour comes from the text. */
 @utility stamp {
   @apply inline-block -rotate-3 rounded-md border-2 border-current px-2 text-base leading-snug font-bold;
+}
+
+/* Banged onto a slip. */
+@utility big-stamp {
+  @apply inline-block -rotate-6 rounded-lg border-4 border-current px-4 py-0.5 text-3xl leading-tight font-extrabold sm:text-4xl;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bang 0.35s cubic-bezier(0.5, 0, 0.9, 0.5) 0.25s backwards;
+  }
+}
+
+@keyframes bang {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
 }
 
 /* Written into the passbook, or on the roll, while someone is looking at it. */

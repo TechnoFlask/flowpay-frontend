@@ -1,12 +1,12 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LoadFailed } from '../shared/load-failed';
-import { Loading } from '../shared/loading';
 import { Rupees } from '../shared/rupees';
+import { ChequeBook } from '../wallet/cheque-book';
 import { LimitStub } from '../wallet/limit-stub';
 import { CardForm } from './card-form';
 import { TopUp, TopUpService, followTopUp } from './top-up-service';
+import { TopUpStub } from './top-up-stub';
 
 /**
  * One Top-up, from the card to the Wallet. It has its own address, so a refresh finds it again. What it
@@ -14,76 +14,95 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
  */
 @Component({
   selector: 'app-top-up',
-  imports: [CardForm, LoadFailed, Loading, RouterLink, Rupees, LimitStub],
-  host: { class: 'block pb-10' },
+  imports: [CardForm, ChequeBook, LimitStub, RouterLink, Rupees, TopUpStub],
   template: `
-    @if (topUp().value; as topUp) {
-      @let story = this.story(topUp);
+    <app-cheque-book [title]="title()">
+      @if (topUp().value; as topUp) {
+        @let story = this.story(topUp);
+        @let isIn = topUp.state === 'FUNDED';
 
-      <div class="desk">
-        <div>
-          <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">{{ story.title }}</h1>
+        <app-top-up-stub class="stub" [topUp]="topUp" [unpaid]="isUnpaid()" />
 
-          <section class="slip">
-            <p class="text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl">
-              {{ topUp.amount | rupees }}
-            </p>
-            @if (topUp.state === 'AWAITING_PAYMENT' && topUp.clientSecret && !cardCharged()) {
+        <div [class]="isIn ? 'pb-4' : 'grid grid-cols-[minmax(0,1fr)]'">
+          <!-- As tall as the card form from the start, and it shrinks once that is gone. -->
+          <section
+            class="cheque flex flex-col transition-[min-height] duration-500 motion-reduce:transition-none"
+            [class]="
+              isUnpaid()
+                ? 'min-h-[41rem] sm:min-h-[33rem] lg:min-h-[39rem] xl:min-h-[33rem]'
+                : 'min-h-0'
+            "
+            [class.torn-off]="isIn"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <p class="text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl">
+                {{ topUp.amount | rupees }}
+              </p>
+              @if (isIn) {
+                <span class="big-stamp text-received">Paid in</span>
+              }
+            </div>
+            @if (isUnpaid() && topUp.clientSecret) {
               <app-card-form
                 class="mt-6"
                 [clientSecret]="topUp.clientSecret"
                 [amount]="topUp.amount"
                 (charged)="cardCharged.set(true)"
-              />
+              >
+                <a routerLink="/" class="slip-link">Not now</a>
+              </app-card-form>
             } @else {
               <p role="status" class="mt-6 text-xl">{{ story.text }}</p>
-            }
-            @if (story.quoteId) {
-              <p class="mt-4 text-sm break-all opacity-70">
-                If you contact us, quote {{ topUp.id }}
-              </p>
+              @if (story.quoteId) {
+                <p class="mt-4 text-sm break-all opacity-70">
+                  If you contact us, quote {{ topUp.id }}
+                </p>
+              }
+              @if (!isIn) {
+                <div class="slip-end">
+                  <div class="mr-auto flex flex-wrap gap-2 sm:gap-3">
+                    @if (story.over) {
+                      <a routerLink="/top-ups" class="slip-button">Add money again</a>
+                    }
+                    <a routerLink="/" [class]="story.over ? 'slip-link' : 'slip-button'"
+                      >Back home</a
+                    >
+                  </div>
+                </div>
+              }
             }
           </section>
 
-          <div class="mt-10 flex flex-wrap gap-3">
-            <a
-              routerLink="/"
-              class="rounded-xl bg-accent px-6 py-3 text-lg font-semibold text-on-accent outline-accent hover:opacity-90"
-            >
-              Back home
-            </a>
-            @if (story.over) {
-              <a
-                routerLink="/top-ups"
-                class="rounded-xl px-6 py-3 text-lg font-medium outline-accent hover:bg-on-panel/10"
-              >
-                Add money again
-              </a>
-            }
-          </div>
+          @if (isIn) {
+            <div class="mt-10 flex gap-2 sm:gap-3 lg:pl-9">
+              <a routerLink="/" class="cover-button">Back home</a>
+              <a routerLink="/top-ups" class="cover-link">Add money again</a>
+            </div>
+          }
         </div>
-
-        <aside class="px-2 lg:pt-16">
-          <app-limit-stub class="stub rounded-xl" moving="add" />
-        </aside>
-      </div>
-    } @else if (topUp().state === 'none') {
-      <section class="mx-auto max-w-2xl rounded-3xl bg-card p-7 sm:p-9">
-        <h1 class="text-3xl font-bold tracking-tight">There's no top-up here</h1>
-        <p class="mt-2 text-lg text-quiet">The address may be wrong, or it isn't yours.</p>
-        <a
-          routerLink="/"
-          class="mt-6 inline-block rounded-xl bg-button px-6 py-3 text-lg font-semibold text-on-button hover:opacity-90"
-        >
-          Back home
-        </a>
-      </section>
-    } @else if (topUp().state === 'failed') {
-      <!-- It keeps trying by itself. -->
-      <app-load-failed class="mx-auto max-w-2xl" what="this top-up" [retrying]="true" />
-    } @else {
-      <app-loading class="h-96" />
-    }
+      } @else {
+        <app-limit-stub class="stub" moving="add" />
+        <section class="cheque flex min-h-80 flex-col">
+          @switch (topUp().state) {
+            @case ('none') {
+              <p role="status" class="text-xl">The address may be wrong, or it isn't yours.</p>
+            }
+            @case ('failed') {
+              <!-- It keeps trying by itself. -->
+              <p role="alert" class="text-xl">
+                We couldn't load this top-up. Nothing is lost, and we're trying again.
+              </p>
+            }
+            @default {
+              <p role="status" class="text-xl opacity-70">Finding your top-up…</p>
+            }
+          }
+          <div class="slip-end">
+            <a routerLink="/" class="slip-button mr-auto">Back home</a>
+          </div>
+        </section>
+      }
+    </app-cheque-book>
   `,
 })
 export class TopUpPage {
@@ -95,6 +114,17 @@ export class TopUpPage {
 
   /** Stripe has charged the card, and our backend may not have heard of it yet. */
   protected readonly cardCharged = signal(false);
+  protected readonly isUnpaid = computed(
+    () => this.topUp().value?.state === 'AWAITING_PAYMENT' && !this.cardCharged(),
+  );
+
+  protected readonly title = computed(() => {
+    const { state, value } = this.topUp();
+    if (value) {
+      return this.story(value).title;
+    }
+    return state === 'none' ? "There's no top-up here" : 'One moment';
+  });
 
   constructor() {
     // A bank's own page sends the browser back with the client secret in the address: take it out.

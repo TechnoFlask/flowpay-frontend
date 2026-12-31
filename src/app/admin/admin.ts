@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LoadFailed } from '../shared/load-failed';
 import { Loading } from '../shared/loading';
 import { DaybookDays } from './daybook-days';
-import { Figure } from './figure';
+import { Figure } from '../shared/figure';
 import { followSummary } from './summary-service';
 
 const RANGES = [7, 31];

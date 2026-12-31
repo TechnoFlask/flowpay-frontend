@@ -87,17 +87,67 @@ describe('TopUpForm', () => {
     expect(cancel.getAttribute('href')).toBe('/');
   });
 
-  it('fills in a common amount', async () => {
-    const button = [...page.querySelectorAll('button')].find((b) => b.textContent.includes('1000'));
-    button!.click();
-    await submit();
+  describe('the banknotes', () => {
+    const note = (value: number) =>
+      page.querySelector<HTMLButtonElement>(`[aria-label="Add ₹${value}"]`)!;
+    const amount = () => page.querySelector<HTMLInputElement>('#amount')!.value;
 
-    expect(gateway.expectOne(TOP_UPS).request.body.amount).toBe('1000');
+    async function type(text: string) {
+      const input = page.querySelector<HTMLInputElement>('#amount')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await pass(0);
+    }
+
+    async function tap(value: number) {
+      note(value).click();
+      await pass(0);
+    }
+
+    it('add up, and are what is asked for', async () => {
+      await tap(500);
+      await tap(100);
+      await tap(100);
+      expect(amount()).toBe('700');
+
+      await submit();
+      expect(gateway.expectOne(TOP_UPS).request.body.amount).toBe('700');
+    });
+
+    it('go on top of what was typed, to the paisa', async () => {
+      await type('49.5');
+      await tap(100);
+
+      expect(amount()).toBe('149.50');
+    });
+
+    it('start over from something that is no amount', async () => {
+      await type('ten');
+      await tap(100);
+
+      expect(amount()).toBe('100');
+    });
+
+    it('can be used only while they fit in the limit', async () => {
+      await type('4500');
+      expect([100, 500, 1000].map((value) => note(value).disabled)).toEqual([false, false, true]);
+
+      await tap(500);
+      expect([100, 500, 1000].every((value) => note(value).disabled)).toBe(true);
+    });
+
+    it('can be taken back', async () => {
+      await tap(500);
+      [...page.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Clear')!.click();
+      await pass(0);
+
+      expect(amount()).toBe('');
+    });
   });
 
   it.each([201, 202])('opens the page of the new top-up after a %s', async (status) => {
     await start(' 500 ');
-    expect(page.querySelector<HTMLButtonElement>('form button')!.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('form [type=submit]')!.disabled).toBe(true);
     const call = gateway.expectOne(TOP_UPS);
     expect(call.request.body).toEqual({ amount: '500', currency: 'INR' });
     call.flush({ id: 'top-up-1' }, { status, statusText: 'answer' });

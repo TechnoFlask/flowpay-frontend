@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { fromPaise, paise, rupees } from '../shared/rupees';
-import { Figure } from './figure';
+import { Figure } from '../shared/figure';
 import { Day, Total } from './summary-service';
 
 /** A page of the daybook: a line for each day, and what they add up to. */

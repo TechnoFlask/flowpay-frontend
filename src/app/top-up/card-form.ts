@@ -28,28 +28,34 @@ import { APPEARANCE, FONTS, LOAD_STRIPE } from './stripe';
       <span class="whitespace-nowrap">4242 4242 4242 4242</span> with any future date and any CVC.
     </p>
 
-    @if (status() === 'failed') {
-      <p role="alert" class="mt-6">
-        We couldn't load the card form. If you've already paid, your money is safe.
-      </p>
-      <button type="button" class="slip-button mt-6" (click)="show()">Try again</button>
-    }
-
-    <form [hidden]="status() === 'failed'" (submit)="$event.preventDefault(); pay()">
+    <form (submit)="$event.preventDefault(); pay()">
       @if (status() === 'loading') {
         <p role="status" class="mt-6 opacity-70">Loading the card form…</p>
       }
-      <div #card class="mt-6"></div>
+      @if (status() === 'failed') {
+        <p role="alert" class="mt-6">
+          We couldn't load the card form. If you've already paid, your money is safe.
+        </p>
+      }
+      <div #card class="mt-6" [hidden]="status() === 'failed'"></div>
       @if (problem(); as problem) {
         <p role="alert" class="mt-4 font-semibold text-danger">{{ problem }}</p>
       }
-      <button type="submit" class="slip-button mt-6" [disabled]="status() !== 'ready'">
-        @if (status() === 'paying') {
-          Paying…
+      <div class="mt-6 flex flex-wrap gap-2 sm:gap-3">
+        @if (status() === 'failed') {
+          <button type="button" class="slip-button" (click)="show()">Try again</button>
         } @else {
-          Pay {{ amount() | rupees }}
+          <button type="submit" class="slip-button" [disabled]="status() !== 'ready'">
+            @if (status() === 'paying') {
+              Paying…
+            } @else {
+              Pay {{ amount() | rupees }}
+            }
+          </button>
         }
-      </button>
+        <!-- What else can be done, beside paying. -->
+        <ng-content />
+      </div>
     </form>
   `,
 })

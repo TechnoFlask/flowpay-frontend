@@ -1,6 +1,6 @@
 import { Component, input, linkedSignal } from '@angular/core';
 
-/** A number in the daybook. When it changes, the new one is printed in its place. */
+/** A number on paper. When it changes, the new one is printed in its place. */
 @Component({
   selector: 'app-figure',
   host: { class: 'block break-all tabular-nums' },

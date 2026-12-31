@@ -8,66 +8,50 @@ import { problemCode } from '../core/latest';
 import { AMOUNT, AmountField } from '../shared/amount-field';
 import { fieldErrors } from '../shared/field-errors';
 import { rupees } from '../shared/rupees';
+import { ChequeBook } from '../wallet/cheque-book';
 import { LimitStub } from '../wallet/limit-stub';
+import { Banknotes } from './banknotes';
 import { TopUpService, hasFailed } from './top-up-service';
 
 /** Asks how much to add. The card comes on the Top-up's own page. */
 @Component({
   selector: 'app-top-up-form',
-  imports: [AmountField, FormRoot, RouterLink, LimitStub],
-  host: { class: 'block pb-10' },
+  imports: [AmountField, Banknotes, ChequeBook, FormRoot, LimitStub, RouterLink],
   template: `
-    <div class="desk">
-      <div>
-        <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Add money</h1>
+    <app-cheque-book title="Add money">
+      <app-limit-stub class="stub" moving="add" [amount]="form.amount().value()" />
 
-        <form [formRoot]="form" class="slip">
-          <app-amount-field [field]="form.amount" />
-          <p class="mt-6 text-xl">from your card, into your wallet</p>
+      <form [formRoot]="form" class="cheque flex flex-col">
+        <app-amount-field [field]="form.amount" />
+        <p class="mt-5 text-xl">from your card, into your wallet</p>
 
-          @if (problem(); as problem) {
-            <p
-              role="alert"
-              class="mt-6 rounded-xl bg-danger/10 px-5 py-4 font-semibold text-danger"
-            >
-              {{ problem }}
-            </p>
-          }
-          <div class="mt-8 flex flex-wrap gap-3">
+        <app-banknotes
+          class="mt-8"
+          [amount]="form.amount().value()"
+          (amountChange)="form.amount().value.set($event)"
+        />
+
+        @if (problem(); as problem) {
+          <p role="alert" class="mt-6 rounded-xl bg-danger/10 px-5 py-4 font-semibold text-danger">
+            {{ problem }}
+          </p>
+        }
+        <div class="slip-end">
+          <div class="mr-auto flex gap-3">
             <button type="submit" class="slip-button" [disabled]="form().submitting()">
               {{ form().submitting() ? 'One moment…' : 'Continue' }}
             </button>
             <a routerLink="/" class="slip-link">Cancel</a>
           </div>
-        </form>
-      </div>
-
-      <aside class="space-y-9 px-2 lg:pt-16">
-        <app-limit-stub class="stub rounded-xl" moving="add" [amount]="form.amount().value()" />
-        <div>
-          <h2 class="text-lg opacity-70">Common amounts</h2>
-          <div class="mt-3 flex flex-wrap gap-3">
-            @for (amount of commonAmounts; track amount) {
-              <button
-                type="button"
-                class="cursor-pointer rounded-xl bg-on-panel/10 px-5 py-2.5 text-xl font-semibold tabular-nums outline-accent hover:bg-on-panel/20"
-                (click)="form.amount().value.set(amount)"
-              >
-                ₹{{ amount }}
-              </button>
-            }
-          </div>
         </div>
-      </aside>
-    </div>
+      </form>
+    </app-cheque-book>
   `,
 })
 export class TopUpForm {
   private readonly topUps = inject(TopUpService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-
-  protected readonly commonAmounts = ['500', '1000', '2000'];
 
   private readonly details = signal({ amount: '' });
 

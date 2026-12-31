@@ -26,19 +26,8 @@ import { Signature } from './signature';
     </section>
 
     <div class="mt-10 flex gap-2 sm:gap-3 lg:pl-9">
-      <a
-        routerLink="/"
-        class="flex-1 rounded-xl bg-accent px-2 py-3 text-center whitespace-nowrap sm:flex-none sm:px-6 text-lg font-semibold text-on-accent outline-accent hover:opacity-90"
-      >
-        Back home
-      </a>
-      <button
-        type="button"
-        class="flex-1 cursor-pointer rounded-xl px-2 py-3 whitespace-nowrap sm:flex-none sm:px-6 text-lg font-medium outline-accent hover:bg-on-panel/10"
-        (click)="sending.startOver()"
-      >
-        New payment
-      </button>
+      <a routerLink="/" class="cover-button"> Back home </a>
+      <button type="button" class="cover-link" (click)="sending.startOver()">New payment</button>
     </div>
   `,
 })
