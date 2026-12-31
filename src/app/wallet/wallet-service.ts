@@ -15,12 +15,21 @@ export interface Wallet {
   mainBalance: Money;
   /** Held back while a dispute is decided. */
   disputedBalance: Money;
-  limits: { outflow: WindowLimit; funding: WindowLimit; fundingMaximum: Money };
+  limits: {
+    /** For one payment, and for one Top-up. */
+    transferMaximum: Money;
+    fundingMaximum: Money;
+    outflow: WindowLimit;
+    funding: WindowLimit;
+    /** What the Wallet may hold. Money on its way in already counts. */
+    balanceCap: { limit: Money; remaining: Money };
+  };
 }
 
 /** Over any 24 hours. */
-interface WindowLimit {
+export interface WindowLimit {
   limit: Money;
+  used: Money;
   remaining: Money;
 }
 

@@ -8,13 +8,13 @@ import { problemCode } from '../core/latest';
 import { AMOUNT, AmountField } from '../shared/amount-field';
 import { fieldErrors } from '../shared/field-errors';
 import { rupees } from '../shared/rupees';
-import { YourBalance } from '../wallet/your-balance';
+import { LimitStub } from '../wallet/limit-stub';
 import { TopUpService, hasFailed } from './top-up-service';
 
 /** Asks how much to add. The card comes on the Top-up's own page. */
 @Component({
   selector: 'app-top-up-form',
-  imports: [AmountField, FormRoot, RouterLink, YourBalance],
+  imports: [AmountField, FormRoot, RouterLink, LimitStub],
   host: { class: 'block pb-10' },
   template: `
     <div class="desk">
@@ -43,7 +43,7 @@ import { TopUpService, hasFailed } from './top-up-service';
       </div>
 
       <aside class="space-y-9 px-2 lg:pt-16">
-        <app-your-balance limit="funding" />
+        <app-limit-stub class="stub rounded-xl" moving="add" [amount]="form.amount().value()" />
         <div>
           <h2 class="text-lg opacity-70">Common amounts</h2>
           <div class="mt-3 flex flex-wrap gap-3">

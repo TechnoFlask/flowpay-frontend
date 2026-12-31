@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LoadFailed } from '../shared/load-failed';
 import { Loading } from '../shared/loading';
 import { Rupees } from '../shared/rupees';
-import { YourBalance } from '../wallet/your-balance';
+import { LimitStub } from '../wallet/limit-stub';
 import { CardForm } from './card-form';
 import { TopUp, TopUpService, followTopUp } from './top-up-service';
 
@@ -14,7 +14,7 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
  */
 @Component({
   selector: 'app-top-up',
-  imports: [CardForm, LoadFailed, Loading, RouterLink, Rupees, YourBalance],
+  imports: [CardForm, LoadFailed, Loading, RouterLink, Rupees, LimitStub],
   host: { class: 'block pb-10' },
   template: `
     @if (topUp().value; as topUp) {
@@ -64,7 +64,7 @@ import { TopUp, TopUpService, followTopUp } from './top-up-service';
         </div>
 
         <aside class="px-2 lg:pt-16">
-          <app-your-balance limit="funding" />
+          <app-limit-stub class="stub rounded-xl" moving="add" />
         </aside>
       </div>
     } @else if (topUp().state === 'none') {

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
-import { Money, rupees } from '../shared/rupees';
+import { fromPaise, paise, rupees } from '../shared/rupees';
 import { Figure } from './figure';
 import { Day, Total } from './summary-service';
 
@@ -107,10 +107,6 @@ function entry([total]: Total[], what: string, largest: number) {
   };
 }
 
-/** In paise, as whole numbers, because adding up decimals isn't exact. */
 function addUp(totals: Total[]): string {
-  const paise = totals.reduce((all, { sum }) => all + BigInt(sum.replace('.', '')), 0n);
-  const digits = String(paise).padStart(3, '0');
-  const amount = `${digits.slice(0, -2)}.${digits.slice(-2)}` as Money['amount'];
-  return rupees({ amount, currency: 'INR' });
+  return rupees(fromPaise(totals.reduce((all, { sum }) => all + paise({ amount: sum }), 0n)));
 }

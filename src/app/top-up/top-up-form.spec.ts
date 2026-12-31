@@ -31,8 +31,9 @@ describe('TopUpForm', () => {
     gateway.expectOne('/api/v1/wallets/me').flush({
       mainBalance: inr('1700.00'),
       limits: {
-        funding: { limit: inr('10000.00'), remaining: inr('5000.00') },
         fundingMaximum: inr('5000.00'),
+        funding: { limit: inr('10000.00'), used: inr('5000.00'), remaining: inr('5000.00') },
+        balanceCap: { limit: inr('10000.00'), remaining: inr('8300.00') },
       },
     });
     await pass(0);
@@ -68,7 +69,7 @@ describe('TopUpForm', () => {
 
   it('shows the balance and what can still be added', () => {
     expect(page.textContent).toContain('₹1,700.00');
-    expect(page.textContent).toContain('Adding limit: ₹5,000.00 left of ₹10,000.00');
+    expect(page.textContent).toContain('₹5,000.00 of ₹10,000.00 added in 24 hours');
     expect(page.querySelector('p[role=alert]')).toBeNull();
   });
 

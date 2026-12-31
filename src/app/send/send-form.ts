@@ -5,16 +5,15 @@ import { AmountField } from '../shared/amount-field';
 import { FieldError, showsError } from '../shared/field-error';
 import { Handle } from '../shared/handle';
 import { SendService } from './send-service';
+import { Signature } from './signature';
 
 /** The slip, still being written: how much, and to whom. */
 @Component({
   selector: 'app-send-form',
-  imports: [AmountField, FieldError, FormField, FormRoot, Handle, RouterLink],
-  host: { class: 'block' },
+  imports: [AmountField, FieldError, FormField, FormRoot, Handle, RouterLink, Signature],
+  host: { class: 'grid grid-cols-[minmax(0,1fr)]' },
   template: `
-    <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Send money</h1>
-
-    <form [formRoot]="form" class="slip">
+    <form [formRoot]="form" class="cheque flex flex-col">
       @if (refusal(); as reason) {
         <p role="alert" class="mb-6 rounded-xl bg-danger/10 px-5 py-4 font-semibold text-danger">
           {{ reason }} No money was sent.
@@ -68,9 +67,12 @@ import { SendService } from './send-service';
       </div>
       <app-field-error id="note-error" label="Note" [field]="form.note" />
 
-      <div class="mt-8 flex flex-wrap gap-3">
-        <button type="submit" class="slip-button">Review</button>
-        <a routerLink="/" class="slip-link">Cancel</a>
+      <div class="slip-end">
+        <app-signature />
+        <div class="mr-auto flex gap-3">
+          <button type="submit" class="slip-button">Review</button>
+          <a routerLink="/" class="slip-link">Cancel</a>
+        </div>
       </div>
     </form>
   `,

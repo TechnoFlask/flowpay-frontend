@@ -3,28 +3,19 @@ import { RouterLink } from '@angular/router';
 import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { SendService, Step, mayHavePaid } from './send-service';
+import { Signature } from './signature';
 
 /** The finished slip: the last look before the money moves. */
 @Component({
   selector: 'app-send-review',
-  imports: [Handle, RouterLink, Rupees],
-  host: { class: 'block' },
+  imports: [Handle, RouterLink, Rupees, Signature],
+  host: { class: 'grid grid-cols-[minmax(0,1fr)]' },
   template: `
     @let payment = review().payment;
     @let problem = review().problem;
     @let sendingNow = sending.form().submitting();
 
-    <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">
-      {{
-        problem === 'processing'
-          ? 'Processing'
-          : unsure()
-            ? 'Not confirmed yet'
-            : 'Check before you send'
-      }}
-    </h1>
-
-    <section class="slip">
+    <section class="cheque flex flex-col">
       <p class="text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl">
         {{ payment | rupees }}
       </p>
@@ -67,32 +58,35 @@ import { SendService, Step, mayHavePaid } from './send-service';
         </p>
       }
 
-      <div class="mt-8 flex flex-wrap gap-3">
-        @if (problem === 'too-old') {
-          <button type="button" class="slip-button" (click)="sending.startOver()">
-            New payment
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="slip-button"
-            [disabled]="sendingNow"
-            (click)="sending.send()"
-          >
-            {{ sendingNow ? (unsure() ? 'Checking…' : 'Sending…') : buttonLabel() }}
-          </button>
-        }
-        <!-- Not once it may have been paid: a changed payment would be a second one. -->
-        @if (!unsure()) {
-          <button
-            type="button"
-            class="slip-link"
-            [disabled]="sendingNow"
-            (click)="sending.change()"
-          >
-            Change
-          </button>
-        }
+      <div class="slip-end">
+        <app-signature />
+        <div class="mr-auto flex gap-3">
+          @if (problem === 'too-old') {
+            <button type="button" class="slip-button" (click)="sending.startOver()">
+              New payment
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="slip-button"
+              [disabled]="sendingNow"
+              (click)="sending.send()"
+            >
+              {{ sendingNow ? (unsure() ? 'Checking…' : 'Sending…') : buttonLabel() }}
+            </button>
+          }
+          <!-- Not once it may have been paid: a changed payment would be a second one. -->
+          @if (!unsure()) {
+            <button
+              type="button"
+              class="slip-link"
+              [disabled]="sendingNow"
+              (click)="sending.change()"
+            >
+              Change
+            </button>
+          }
+        </div>
       </div>
     </section>
   `,

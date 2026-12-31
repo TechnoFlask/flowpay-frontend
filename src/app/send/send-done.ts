@@ -3,16 +3,15 @@ import { RouterLink } from '@angular/router';
 import { Handle } from '../shared/handle';
 import { Rupees } from '../shared/rupees';
 import { SendService, Transfer } from './send-service';
+import { Signature } from './signature';
 
-/** The money has moved: the slip lies there as on the public page, a little askew. */
+/** The money has moved: the slip is signed and torn out of the book, and its stub stays. */
 @Component({
   selector: 'app-send-done',
-  imports: [Handle, RouterLink, Rupees],
-  host: { class: 'block' },
+  imports: [Handle, RouterLink, Rupees, Signature],
+  host: { class: 'block pb-4' },
   template: `
-    <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Sent</h1>
-
-    <section role="status" class="slip sent">
+    <section role="status" class="cheque torn-off">
       <p class="text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl">
         {{ transfer().amount | rupees }}
       </p>
@@ -21,42 +20,26 @@ import { SendService, Transfer } from './send-service';
         class="block text-xl font-semibold sm:text-3xl"
         [handle]="transfer().counterpartyHandle"
       />
+      <div class="slip-end">
+        <app-signature [signed]="true" />
+      </div>
     </section>
 
-    <div class="mt-10 flex flex-wrap gap-3">
+    <div class="mt-10 flex gap-2 sm:gap-3 lg:pl-9">
       <a
         routerLink="/"
-        class="rounded-xl bg-accent px-6 py-3 text-lg font-semibold text-on-accent outline-accent hover:opacity-90"
+        class="flex-1 rounded-xl bg-accent px-2 py-3 text-center whitespace-nowrap sm:flex-none sm:px-6 text-lg font-semibold text-on-accent outline-accent hover:opacity-90"
       >
         Back home
       </a>
       <button
         type="button"
-        class="cursor-pointer rounded-xl px-6 py-3 text-lg font-medium outline-accent hover:bg-on-panel/10"
+        class="flex-1 cursor-pointer rounded-xl px-2 py-3 whitespace-nowrap sm:flex-none sm:px-6 text-lg font-medium outline-accent hover:bg-on-panel/10"
         (click)="sending.startOver()"
       >
         New payment
       </button>
     </div>
-  `,
-  styles: `
-    .sent {
-      rotate: -2deg;
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .sent {
-        animation: let-go 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-      }
-    }
-    @keyframes let-go {
-      from {
-        rotate: 0deg;
-      }
-      40% {
-        translate: 1rem -1rem;
-        rotate: 2deg;
-      }
-    }
   `,
 })
 export class SendDone {

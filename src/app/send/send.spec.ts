@@ -23,7 +23,10 @@ describe('Send', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: LiveChanges, useValue: { changes: NEVER } },
-        { provide: Session, useValue: { me: () => ({ customerId: 'asha' }) } },
+        {
+          provide: Session,
+          useValue: { me: () => ({ customerId: 'asha', displayName: 'Asha Rao' }) },
+        },
       ],
     });
     gateway = TestBed.inject(HttpTestingController);
@@ -42,7 +45,10 @@ describe('Send', () => {
     gateway.match('/api/v1/wallets/me').forEach((call) =>
       call.flush({
         mainBalance: inr('1700.00'),
-        limits: { outflow: { limit: inr('10000.00'), remaining: inr('8500.00') } },
+        limits: {
+          transferMaximum: inr('5000.00'),
+          outflow: { limit: inr('10000.00'), used: inr('1500.00'), remaining: inr('8500.00') },
+        },
       }),
     );
   }
@@ -91,19 +97,61 @@ describe('Send', () => {
     flush: call.flush.bind(call),
   });
 
+  const stub = () => page.querySelector('app-limit-stub')!.textContent.replace(/\s+/g, ' ');
   const heading = () => page.querySelector('h1')!.textContent.trim();
   const valueOf = (id: string) => page.querySelector<HTMLInputElement>(`#${id}`)!.value;
 
   it('shows the balance, and asks for a handle and an amount', async () => {
     await settle();
     expect(page.textContent).toContain('₹1,700.00');
-    expect(page.textContent).toContain('₹8,500.00 left of');
+    expect(stub()).toContain('You can send up to ₹1,700.00');
+    expect(stub()).toContain('₹1,500.00 of ₹10,000.00 sent in 24 hours');
 
     await review('', '', '');
 
     expect(page.textContent).toContain('Handle is required');
     expect(page.textContent).toContain('Amount is required');
     expect(heading()).toBe('Send money');
+  });
+
+  it('works out what is left while the amount is written, and says when it is too much', async () => {
+    expect(stub()).not.toContain('After this');
+
+    type('amount', '499.9');
+    await settle();
+    expect(stub()).toContain('After this₹1,200.10');
+
+    type('amount', '1700.01');
+    await settle();
+    expect(stub()).toContain("That's more than you have.");
+    expect(stub()).not.toContain('all the money you have');
+    expect(stub()).not.toContain('After this');
+
+    type('amount', '17oo');
+    await settle();
+    expect(stub()).not.toContain('more than you have');
+  });
+
+  it('does not work out what is left once the money may have moved', async () => {
+    await review();
+    expect(stub()).toContain('After this₹1,200.00');
+
+    await click('Send');
+    await answer(503, { code: 'SERVICE_UNAVAILABLE' });
+    expect(stub()).not.toContain('After this');
+  });
+
+  it('is signed once it is sent, and not before', async () => {
+    const signature = () => page.querySelector('.signature')!;
+    expect(signature().className).toContain('invisible');
+    expect(page.textContent).toContain('Signed when you send it');
+    await review();
+    expect(signature().className).toContain('invisible');
+
+    await click('Send');
+    await answer(201, sent);
+    expect(signature().className).not.toContain('invisible');
+    expect(page.textContent).toContain('Signed by Asha Rao');
   });
 
   it('can be cancelled, which leads home', () => {
@@ -120,33 +168,49 @@ describe('Send', () => {
     expect(valueOf('recipientHandle')).toBe('calm.mango.04821');
   });
 
-  describe('the people paid before', () => {
+  describe('the earlier slips', () => {
     const ACTIVITY = '/api/v1/wallets/me/activity?limit=50';
-    const people = () =>
-      [...page.querySelectorAll('app-send-people button')].map((b) => b.textContent.trim());
+    const slips = () => [...page.querySelectorAll<HTMLElement>('app-earlier-slips button')];
+    const paid = (
+      handle: string | null,
+      amount: string,
+      direction = 'OUT',
+      status = 'COMPLETED',
+    ) => ({
+      status,
+      direction,
+      amount: inr(amount),
+      counterpartyHandle: handle && `${handle}@flowpay`,
+      occurredAt: '2026-12-30T19:00:00Z',
+    });
 
-    it('are each listed once, and a tap writes their handle on the slip', async () => {
+    it('show the last payment with each person, and a tap writes their handle on the slip', async () => {
       gateway.expectOne(ACTIVITY).flush({
         items: [
-          { status: 'COMPLETED', counterpartyHandle: 'brave.comet.20417@flowpay' },
-          { status: 'COMPLETED', counterpartyHandle: null },
-          { status: 'DECLINED', counterpartyHandle: 'late.train.00001@flowpay' },
-          { status: 'COMPLETED', counterpartyHandle: 'brave.comet.20417@flowpay' },
-          { status: 'COMPLETED', counterpartyHandle: 'calm.mango.04821@flowpay' },
+          paid('brave.comet.20417', '100.00', 'IN'),
+          paid(null, '900.00', 'IN'),
+          paid('late.train.00001', '70.00', 'OUT', 'DECLINED'),
+          paid('brave.comet.20417', '250.00'),
+          paid('calm.mango.04821', '120.00'),
         ],
       });
       await settle();
-      expect(people()).toEqual(['brave.comet.20417', 'calm.mango.04821']);
+      expect(slips().map((slip) => slip.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+        'brave.comet.20417₹100.00 Paid you, 31 Dec',
+        'calm.mango.04821₹120.00 You paid, 31 Dec',
+      ]);
 
-      await click('calm.mango.04821');
+      slips()[1].click();
+      await settle();
       expect(valueOf('recipientHandle')).toBe('calm.mango.04821');
+      expect(slips().map((slip) => slip.ariaPressed)).toEqual(['false', 'true']);
     });
 
     it('are left out when they cannot be loaded', async () => {
       gateway.expectOne(ACTIVITY).flush(null, { status: 503, statusText: 'down' });
       await settle();
 
-      expect(page.querySelector('app-send-people')!.textContent.trim()).toBe('');
+      expect(page.querySelector('app-earlier-slips')!.textContent.trim()).toBe('');
       expect(heading()).toBe('Send money');
     });
   });

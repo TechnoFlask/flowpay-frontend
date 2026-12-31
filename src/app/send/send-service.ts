@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   TreeValidationResult,
@@ -83,6 +83,13 @@ export class SendService {
     },
   );
 
+  /** What this payment would take out of the Wallet. Empty once it has, or may have. */
+  readonly amount = computed(() => {
+    const step = this.step();
+    const isOpen = step.name === 'form' || (step.name === 'review' && !mayHavePaid(step.problem));
+    return isOpen ? this.details().amount : '';
+  });
+
   constructor() {
     const leftBehind = this.unfinished.current();
     if (leftBehind) {
@@ -105,6 +112,11 @@ export class SendService {
       payment: toPayment(this.details()),
       key: crypto.randomUUID(),
     });
+  }
+
+  /** Whether this handle is on the slip. */
+  isTo(handle: string): boolean {
+    return this.details().recipientHandle.trim().toLowerCase() === handle;
   }
 
   payTo(handle: string): void {

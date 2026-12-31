@@ -93,6 +93,89 @@
   @apply w-full min-w-0 bg-transparent caret-on-accent outline-none placeholder:text-on-accent/35;
 }
 
+/* A cheque book lying open: the stubs that stay on the left, the slip that is torn off on the right. On a
+   phone they lie under each other, the limit first. */
+@utility cheque-book {
+  @apply grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr];
+
+  & > :nth-child(2) {
+    @apply min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1;
+  }
+}
+
+/* The part of a slip that stays in the book, on slightly darker paper. */
+@utility stub {
+  @apply px-5 py-6 text-on-accent scheme-light sm:px-7;
+  background: color-mix(in oklab, var(--color-accent), var(--color-on-accent) 7%);
+}
+
+/* A slip still in the book: a line of holes runs along its stub. */
+@utility cheque {
+  @apply border-t-[0.3rem] border-dotted border-panel bg-accent px-5 py-7 text-on-accent scheme-light sm:px-9 sm:py-9 lg:rounded-r-xl lg:border-t-0 lg:border-l-[0.3rem];
+}
+
+/* The bottom of a slip: its buttons, and the signature on the right. */
+@utility slip-end {
+  @apply mt-auto flex flex-col gap-x-8 gap-y-6 pt-8 sm:flex-row-reverse sm:flex-wrap sm:items-end sm:justify-between;
+}
+
+/* A name in ink. */
+@utility signature {
+  @apply px-2 text-5xl leading-none break-words sm:text-6xl;
+  font-family: 'Herr Von Muellerhoff', cursive;
+}
+
+/* Written from left to right. The strokes reach out of their line. */
+@utility being-signed {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sign 0.8s ease-in-out;
+  }
+}
+
+@keyframes sign {
+  from {
+    clip-path: inset(-50% 100% -50% -10%);
+  }
+  to {
+    clip-path: inset(-50% -10% -50% -10%);
+  }
+}
+
+/* Torn along its holes, and lying a little askew. */
+@utility torn-off {
+  @apply mt-6 border-0 lg:mt-0 lg:mr-8 lg:translate-x-5;
+  rotate: 2deg;
+  mask: radial-gradient(0.3rem at 50% 0, transparent 97%, black) center / 1rem 100% round;
+
+  @media (width >= 64rem) {
+    mask: radial-gradient(0.3rem at 0 50%, transparent 97%, black) center / 100% 1rem round;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    animation: tear-off 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) 0.9s backwards;
+  }
+}
+
+/* It gives at the top first, and then comes away. */
+@keyframes tear-off {
+  from {
+    translate: 0;
+    rotate: 0deg;
+    transform-origin: bottom left;
+  }
+  45% {
+    translate: 0;
+    rotate: 3.5deg;
+    transform-origin: bottom left;
+  }
+}
+
+/* How much of a limit is used, or would be. */
+@utility limit-ink {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: width 0.3s ease-out;
+  }
+}
+
 /* A bank passbook: sand paper in light and dark, bound along the left. */
 @utility passbook {
   @apply block overflow-hidden rounded-l-md rounded-r-3xl border-l-[0.6rem] border-panel bg-accent text-on-accent scheme-light;

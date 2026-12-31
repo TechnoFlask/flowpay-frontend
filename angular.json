@@ -31,7 +31,11 @@
                 "input": "public"
               }
             ],
-            "styles": ["@fontsource-variable/anek-latin/wght.css", "src/styles.css"]
+            "styles": [
+              "@fontsource-variable/anek-latin/wght.css",
+              "@fontsource/herr-von-muellerhoff/latin.css",
+              "src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
