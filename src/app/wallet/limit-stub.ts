@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { AMOUNT } from '../shared/amount-field';
 import { Money, Rupees, fromPaise, paise } from '../shared/rupees';
-import { mostToAdd, mostToSend } from './most-allowed';
+import { mostToAdd, mostToSend, percentOf } from './most-allowed';
 import { WalletService } from './wallet-service';
 
 /** The top of a stub in the cheque book: how much can move, and what that leaves in the Wallet. */
@@ -84,7 +84,6 @@ export class LimitStub {
   /** Of the bar, in percent: only to draw with. */
   protected readonly shares = computed(() => {
     const { used, limit } = this.allowed()!.window;
-    const share = (part: bigint) => (100 * Number(part)) / Number(paise(limit));
-    return { used: share(paise(used)), asked: share(this.asked()) };
+    return { used: percentOf(used, limit), asked: percentOf(fromPaise(this.asked()), limit) };
   });
 }

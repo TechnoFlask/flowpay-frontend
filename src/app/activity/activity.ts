@@ -22,7 +22,7 @@ import { ActivityMonth } from './month';
 @Component({
   selector: 'app-activity',
   imports: [ActivityMonth, DatePipe, Handle, RouterLink, Rupees],
-  host: { class: 'mx-auto block max-w-3xl py-8 sm:py-12' },
+  host: { class: 'mx-auto block max-w-5xl py-8 sm:py-12' },
   template: `
     <article class="book">
       <header class="flex flex-wrap items-center gap-x-4 gap-y-5 px-2 pt-2 pb-7 sm:gap-x-6 sm:px-4">

@@ -1,8 +1,7 @@
 import { httpResource } from '@angular/common/http';
-import { Service, effect, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Service } from '@angular/core';
+import { keepFresh } from '../core/keep-fresh';
 import { latest, problemCode } from '../core/latest';
-import { LiveChanges } from '../core/live-changes';
 import { IN_BACKGROUND } from '../core/login-interceptor';
 import { Money } from '../shared/rupees';
 
@@ -33,9 +32,6 @@ export interface WindowLimit {
   remaining: Money;
 }
 
-/** A change can arrive while the Wallet can't be loaded, and then nothing else would ask again. */
-const TRY_AGAIN_MS = 5000;
-
 /**
  * The one copy of the Customer's Wallet that every page reads. Nothing here ever works out a balance:
  * after a change, the Wallet is loaded again.
@@ -54,17 +50,7 @@ export class WalletService {
   );
 
   constructor() {
-    inject(LiveChanges)
-      .changes.pipe(takeUntilDestroyed())
-      .subscribe(() => this.reload());
-
-    effect((onCleanup) => {
-      const { state, loading } = this.wallet();
-      if (state === 'failed' && !loading) {
-        const timer = setTimeout(() => this.reload(), TRY_AGAIN_MS);
-        onCleanup(() => clearTimeout(timer));
-      }
-    });
+    keepFresh(this.resource, this.wallet);
   }
 
   reload(): void {

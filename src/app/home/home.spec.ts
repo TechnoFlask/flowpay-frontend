@@ -18,7 +18,13 @@ const wallet = {
   status: 'OPEN',
   mainBalance: inr('1700.00'),
   disputedBalance: inr('0.00'),
-  limits: { outflow: { limit: inr('10000.00'), remaining: inr('8500.00') } },
+  limits: {
+    transferMaximum: inr('5000.00'),
+    fundingMaximum: inr('5000.00'),
+    outflow: { limit: inr('10000.00'), used: inr('1500.00'), remaining: inr('8500.00') },
+    funding: { limit: inr('10000.00'), used: inr('6000.00'), remaining: inr('4000.00') },
+    balanceCap: { limit: inr('10000.00'), remaining: inr('8300.00') },
+  },
 };
 const noWallet = { status: 409, body: { code: 'WALLET_NOT_PROVISIONED' } };
 
@@ -63,13 +69,25 @@ describe('Home', () => {
   }
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
+  const all = (selector: string): HTMLElement[] => [
+    ...fixture.nativeElement.querySelectorAll(selector),
+  ];
+  const limits = () =>
+    all('.limit-pocket').map((limit) =>
+      [...limit.children].map((line) => line.textContent.trim().replace(/\s+/g, ' ')).join(' '),
+    );
+  const inkOf = () => all('.limit-pocket .limit-ink').map((ink) => ink.style.width);
 
   it('shows the balance, the handle and what can still be sent', async () => {
     await answer(WALLET, { body: wallet });
 
     expect(text()).toContain('₹1,700.00');
     expect(text()).toContain('calm.mango.04821@flowpay');
-    expect(text()).toContain('₹8,500.00 left of ₹10,000.00');
+    expect(limits()).toEqual([
+      'You can send ₹1,700.00 ₹1,500.00 of ₹10,000.00 sent in 24 hours',
+      'You can add ₹4,000.00 ₹6,000.00 of ₹10,000.00 added in 24 hours',
+    ]);
+    expect(inkOf()).toEqual(['15%', '60%']);
     expect(text()).not.toContain('on hold');
   });
 
@@ -81,7 +99,7 @@ describe('Home', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await answer(WALLET, { body: wallet });
 
-    const button = fixture.nativeElement.querySelector('app-wallet-card button');
+    const button = fixture.nativeElement.querySelector('app-leather-wallet button');
     button.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -131,10 +149,10 @@ describe('Home', () => {
       expect(link('not finished yet')).toBe('/activity');
     });
 
-    it('shows the latest five, and where the rest is', async () => {
-      await open(['1', '2', '3', '4', '5', '6'].map((id) => topUp(id, 'COMPLETED')));
+    it('shows the latest seven, and where the rest is', async () => {
+      await open(['1', '2', '3', '4', '5', '6', '7', '8'].map((id) => topUp(id, 'COMPLETED')));
 
-      expect(fixture.nativeElement.querySelectorAll('li').length).toBe(5);
+      expect(fixture.nativeElement.querySelectorAll('li').length).toBe(7);
       expect(link('See all')).toBe('/activity');
       expect(text()).not.toContain('not finished yet');
     });
@@ -158,6 +176,18 @@ describe('Home', () => {
       expect(text()).toContain('₹1,700.00');
       expect(link('Send money')).toBe('/send');
     });
+  });
+
+  it.each([
+    ['0.00', 0],
+    ['99.99', 0],
+    ['100.00', 1],
+    ['999.99', 2],
+    ['1000.00', 3],
+  ])('with ₹%s in it, shows %i kinds of notes', async (balance, notes) => {
+    await answer(WALLET, { body: { ...wallet, mainBalance: inr(balance) } });
+
+    expect(fixture.nativeElement.querySelectorAll('.wallet-note').length).toBe(notes);
   });
 
   it('says which payment has no answer, until it has one', async () => {
@@ -340,6 +370,24 @@ describe('Home', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       fixture.detectChanges();
       gateway.expectNone(({ url }) => url === ACTIVITY);
+    });
+
+    it('loads the passbook again after a failure, without being asked', async () => {
+      const answerActivity = async (body: object, status: number) => {
+        gateway
+          .expectOne(({ url }) => url === ACTIVITY)
+          .flush(body, { status, statusText: 'answer' });
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+      };
+      await answer(WALLET, { body: wallet });
+      await answerActivity({}, 503);
+      expect(text()).toContain("couldn't load your passbook");
+
+      await vi.advanceTimersByTimeAsync(5000);
+      fixture.detectChanges();
+      await answerActivity({ items: [], nextCursor: null }, 200);
+      expect(text()).toContain('Nothing here yet');
     });
 
     it('checks every 30 seconds while waiting, and stops when there is a wallet', async () => {

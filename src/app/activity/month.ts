@@ -32,8 +32,11 @@ import { Passbook } from '../wallet/passbook';
         @if (page.items.length) {
           <div class="passbook-columns" aria-hidden="true">
             <span class="text-center">Date</span>
-            <span class="flex justify-between pr-9 pl-3.5 sm:pr-11">
-              <span>Details</span><span>Amount</span>
+            <span class="flex pr-9 pl-3.5 sm:pr-11">
+              <span class="mr-auto">Details</span>
+              <span class="@3xl:hidden">Amount</span>
+              <span class="hidden w-38 text-right @3xl:block">Paid out</span>
+              <span class="hidden w-38 text-right @3xl:block">Paid in</span>
             </span>
           </div>
         }

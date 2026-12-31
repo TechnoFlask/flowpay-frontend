@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Signal, computed, effect, inject } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { keepFresh } from '../core/keep-fresh';
 import { Latest, latest } from '../core/latest';
-import { LiveChanges } from '../core/live-changes';
 import { IN_BACKGROUND } from '../core/login-interceptor';
 import { Page, firstPages } from '../core/pages';
 import { Money } from '../shared/rupees';
@@ -53,11 +53,8 @@ export function followActivity(pages: Signal<number>, month?: Signal<string>): F
     stream: ({ params: { count, month } }) => firstPages(count, (cursor) => page(month, cursor)),
   });
   const activity = latest(resource, () => false);
+  keepFresh(resource, activity);
   const isWaiting = computed(() => unfinished(activity().value?.items).length > 0);
-
-  inject(LiveChanges)
-    .changes.pipe(takeUntilDestroyed())
-    .subscribe(() => resource.reload());
 
   effect((onCleanup) => {
     if (isWaiting()) {

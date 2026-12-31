@@ -8,21 +8,26 @@ import { Rupees } from '../shared/rupees';
 import { UnfinishedPayment } from '../wallet/unfinished-payment';
 import { WalletService } from '../wallet/wallet-service';
 import { KycStatus } from './kyc-status';
-import { WalletCard } from './wallet-card';
+import { WalletAndPassbook } from './wallet-and-passbook';
 
 /** The Customer's home: their Wallet, or what still stands between them and one. */
 @Component({
   selector: 'app-home',
-  imports: [KycStatus, LoadFailed, Loading, RouterLink, Rupees, WalletCard],
-  host: { class: 'mx-auto block max-w-2xl py-8 sm:py-12' },
+  imports: [KycStatus, LoadFailed, Loading, RouterLink, Rupees, WalletAndPassbook],
+  host: {
+    class: 'mx-auto block py-8 sm:py-12',
+    '[class]': "wallets.wallet().value ? 'max-w-5xl' : 'max-w-2xl'",
+  },
   template: `
     @let wallet = wallets.wallet();
     @let application = kyc.application();
 
-    <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Hello, {{ name }}</h1>
+    @if (!wallet.value) {
+      <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Hello, {{ name }}</h1>
+    }
 
     @if (unfinished()?.payment; as payment) {
-      <p role="alert" class="mb-4 rounded-xl bg-accent px-5 py-4 text-on-accent">
+      <p role="alert" class="mb-8 rounded-xl bg-accent px-5 py-4 text-on-accent">
         We couldn't confirm {{ payment | rupees }} to
         <span class="break-words">{{ payment.recipientHandle }}</span>.
         <a routerLink="/send" class="font-semibold underline underline-offset-4">
@@ -33,7 +38,7 @@ import { WalletCard } from './wallet-card';
 
     @if (wallet.value) {
       @if (wallet.state === 'failed') {
-        <p role="alert" class="mb-4 rounded-xl bg-card px-5 py-4">
+        <p role="alert" class="mb-8 rounded-xl bg-card px-5 py-4">
           We couldn't refresh your balance, so it may be out of date.
           <button
             type="button"
@@ -44,7 +49,7 @@ import { WalletCard } from './wallet-card';
           </button>
         </p>
       }
-      <app-wallet-card [wallet]="wallet.value" />
+      <app-wallet-and-passbook [wallet]="wallet.value" />
     } @else if (wallet.state === 'failed') {
       <app-load-failed
         what="your wallet"

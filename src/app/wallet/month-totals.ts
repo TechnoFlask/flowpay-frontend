@@ -1,8 +1,7 @@
 import { httpResource } from '@angular/common/http';
-import { Signal, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Signal } from '@angular/core';
+import { keepFresh } from '../core/keep-fresh';
 import { Latest, latest } from '../core/latest';
-import { LiveChanges } from '../core/live-changes';
 import { IN_BACKGROUND } from '../core/login-interceptor';
 import { Money } from '../shared/rupees';
 
@@ -31,9 +30,8 @@ export function followMonthTotals(): FollowedMonthTotals {
     headers: IN_BACKGROUND,
   }));
 
-  inject(LiveChanges)
-    .changes.pipe(takeUntilDestroyed())
-    .subscribe(() => resource.reload());
+  const totals = latest(resource, () => false);
+  keepFresh(resource, totals);
 
-  return { totals: latest(resource, () => false), reload: () => resource.reload() };
+  return { totals, reload: () => resource.reload() };
 }

@@ -43,6 +43,11 @@ export function mostToAdd({ limits }: Wallet): MostAllowed {
   ]);
 }
 
+/** How far a limit's bar is filled: only to draw with. */
+export function percentOf(part: Pick<Money, 'amount'>, limit: Money): number {
+  return (100 * Number(paise(part))) / Number(paise(limit));
+}
+
 function smallest(window: WindowLimit, rules: [Money, string, string][]): MostAllowed {
   const [most, why, whenOver] = rules.reduce((a, b) => (paise(b[0]) < paise(a[0]) ? b : a));
   return { most, why, whenOver, window };

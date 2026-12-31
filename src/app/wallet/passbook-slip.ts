@@ -46,12 +46,12 @@ interface TransferDetails {
       } @else {
         <p role="status" class="text-lg opacity-70">One moment…</p>
       }
-    } @else {
+    } @else if (movement.status === 'PENDING' || movement.status === 'DECLINED') {
       <a
         [routerLink]="['/top-ups', id()]"
         class="text-lg font-semibold underline underline-offset-4 outline-on-accent"
       >
-        See this top-up
+        See where it stands
       </a>
     }
 

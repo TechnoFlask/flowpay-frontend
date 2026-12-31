@@ -206,6 +206,76 @@
 /* A bank passbook: sand paper in light and dark, bound along the left. */
 @utility passbook {
   @apply block overflow-hidden rounded-l-md rounded-r-3xl border-l-[0.6rem] border-panel bg-accent text-on-accent scheme-light;
+  container-type: inline-size;
+}
+
+/* The two lines before money out and money in, where there is room for both. */
+@utility money-columns {
+  @container (width >= 48rem) {
+    --line: linear-gradient(rgb(20 34 59 / 0.2), rgb(20 34 59 / 0.2)) no-repeat;
+    background:
+      var(--line) right 11.25rem top / 1px 100%,
+      var(--line) right 20.75rem top / 1px 100%;
+  }
+}
+
+/* The Customer's wallet: a back of dark leather, and before it the notes, the card and the pocket. */
+@utility leather-wallet {
+  @apply relative isolate block pt-36 text-on-panel scheme-dark;
+
+  &::before {
+    content: '';
+    @apply absolute inset-x-1.5 top-14 bottom-8 -z-10 rounded-t-2xl bg-bezel ring-1 ring-accent/25;
+  }
+}
+
+@utility wallet-note {
+  @apply absolute top-1 h-32 w-[46%] rounded-md;
+  box-shadow:
+    inset 0 0 0 0.25rem rgb(255 255 255 / 0.35),
+    0 0.2rem 0.4rem rgb(10 17 32 / 0.35);
+}
+
+/* It comes out of the pocket a little when it is wanted. */
+@utility wallet-card {
+  @apply absolute inset-x-5 top-10 h-40 rounded-xl bg-accent px-5 pt-3 text-on-accent shadow-lg shadow-bezel/50 scheme-light sm:inset-x-8 sm:px-6;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  &:hover {
+    translate: 0 -0.4rem;
+  }
+  &:is(.pulled-out) {
+    translate: 0 -1rem;
+  }
+}
+
+/* The front, sewn on along its edge. */
+@utility wallet-pocket {
+  @apply relative rounded-t-md rounded-b-[2.25rem] bg-panel px-7 pt-8 pb-7 shadow-xl shadow-bezel/40 sm:px-9;
+
+  &::before {
+    content: '';
+    @apply pointer-events-none absolute inset-2.5 rounded-t-xs rounded-b-[1.75rem] border-2 border-dashed border-accent/40;
+  }
+}
+
+/* A small pocket sewn onto the front, open at the top. */
+@utility limit-pocket {
+  @apply rounded-t-xs rounded-b-xl border border-dashed border-accent/40 border-t-accent/80 bg-bezel/40 px-2.5 py-3 [border-top-style:solid] sm:px-4;
+}
+
+/* Pressed into the leather in gold. */
+@utility wallet-name {
+  @apply mt-7 text-right text-lg leading-snug font-semibold break-words text-accent;
+}
+
+/* They scroll where the page limits the passbook's height. */
+@utility passbook-rows {
+  @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t border-on-accent/20 motion-safe:scroll-smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(20 34 59 / 0.35) transparent;
 }
 
 /* Feeds a slip out from under its row, the torn end first: in small steps, as the rows are printed, and
@@ -224,6 +294,9 @@
       translate: 0 -100%;
     }
   }
+  /* Never quite none: the passbook waits for the end to bring the slip into sight. */
+  transition: grid-template-rows 1ms;
+
   @media (prefers-reduced-motion: no-preference) {
     &,
     & > * > * {

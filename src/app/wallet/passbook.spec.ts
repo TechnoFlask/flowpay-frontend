@@ -54,16 +54,16 @@ describe('Passbook', () => {
       'not sent',
       { ...youPaid, status: 'DECLINED', declineReason: 'WALLET_INSUFFICIENT_MAIN_BALANCE' },
       "You didn't have enough money",
-      ' ₹500.00',
+      '₹500.00',
       'Declined',
     ],
     ['added', byCard, 'Added by card', '+₹500.00', undefined],
-    ['on its way', { ...byCard, status: 'PENDING' }, 'Adding by card', ' ₹500.00', 'Not finished'],
+    ['on its way', { ...byCard, status: 'PENDING' }, 'Adding by card', '₹500.00', 'Not finished'],
     [
       'not added',
       { ...byCard, status: 'DECLINED', declineReason: 'WALLET_FUNDING_LIMIT_EXCEEDED' },
       'More than you can add in 24 hours',
-      ' ₹500.00',
+      '₹500.00',
       'Declined',
     ],
     ['held', { ...dispute, status: 'HELD' }, 'Until the bank decides', '−₹500.00', 'On hold'],
@@ -74,7 +74,7 @@ describe('Passbook', () => {
     show(movement);
 
     expect(page.textContent).toContain(wording);
-    expect(page.textContent).toContain(amount);
+    expect(/[+−]?₹500\.00/.exec(page.textContent)?.[0]).toBe(amount);
     expect(stamp()).toBe(stamped);
   });
 
@@ -132,6 +132,23 @@ describe('Passbook', () => {
       expect(page.querySelector('app-passbook-slip')!.closest('[inert]')).toBeNull();
     });
 
+    it.each([
+      ['unfolds below the edge', { top: 250, bottom: 420 }, 120],
+      ['is longer than the book', { top: 250, bottom: 900 }, 150],
+      ['is in sight', { top: 150, bottom: 300 }, undefined],
+    ])('scrolls the book as far as needed when it %s', (_, place, distance) => {
+      show(paidYou);
+      const feed = page.querySelector('.feed')!;
+      const scrolled = feed.closest('section')!.parentElement!;
+      const scrollBy = (scrolled.scrollBy = vi.fn());
+      scrolled.getBoundingClientRect = () => ({ top: 100, bottom: 300 }) as DOMRect;
+      page.querySelector('li')!.getBoundingClientRect = () => place as DOMRect;
+
+      feed.dispatchEvent(new Event('transitionend'));
+
+      expect(scrollBy.mock.calls).toEqual(distance ? [[{ top: distance }]] : []);
+    });
+
     it('stays as it is, and loads nothing again, when the list is refreshed', async () => {
       unfold(paidYou);
       await answer({ note: 'Lunch' });
@@ -165,13 +182,15 @@ describe('Passbook', () => {
       expect(slip()).toContain('“Lunch”');
     });
 
-    it.each<[string, Activity, string]>([
-      ['a card payment', { ...byCard, id: 'top-up-1' }, '/top-ups/top-up-1'],
-      ['a dispute', { ...dispute, status: 'HELD' }, '/top-ups/top-up-9'],
-    ])('of %s leads to its top-up', (_, movement, address) => {
+    it.each<[string, Activity, string | undefined]>([
+      ['not finished', { ...byCard, status: 'PENDING' }, '/top-ups/one'],
+      ['not added', { ...byCard, status: 'DECLINED' }, '/top-ups/one'],
+      ['added', byCard, undefined],
+      ['in dispute', { ...dispute, status: 'HELD' }, undefined],
+    ])('leads to a top-up only if there is more to know: %s', (_, movement, address) => {
       unfold(movement);
 
-      expect(page.querySelector('a')!.getAttribute('href')).toBe(address);
+      expect(page.querySelector('a')?.getAttribute('href')).toBe(address);
     });
   });
 

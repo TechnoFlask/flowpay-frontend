@@ -15,7 +15,8 @@ export function dayInIndia(instant: string | Date): string {
 
 /**
  * Movements of money, written like a bank passbook: dates in the margin, amounts on the right, and a
- * rubber stamp on whatever didn't simply go through. Every row unfolds a slip with the rest.
+ * rubber stamp on whatever didn't simply go through. Where there is room, money out and money in have a
+ * column each. Every row unfolds a slip with the rest. In a page that limits its height, the rows scroll.
  */
 @Component({
   selector: 'app-passbook',
@@ -24,69 +25,83 @@ export function dayInIndia(instant: string | Date): string {
   template: `
     <ng-content />
 
-    @for (day of days(); track day.date) {
-      <section class="grid grid-cols-[3.75rem_minmax(0,1fr)] border-t border-on-accent/20">
-        <h3 class="pt-3.5 text-center text-sm leading-tight">
-          <span class="block text-2xl leading-none font-bold">{{ day.date | date: 'd' }}</span>
-          {{ day.date | date: (isThisYear(day.date) ? 'MMM' : 'MMM y') }}
-        </h3>
-        <ul class="divide-y divide-on-accent/20 border-l-2 border-danger/40">
-          @for (entry of day.entries; track entry.movement.id) {
-            <li [class.just-printed]="justPrinted().has(entry.movement.id)">
-              @let id = entry.movement.id;
-              @let isOpen = slips().get(id) ?? false;
-              <button
-                type="button"
-                [attr.aria-expanded]="isOpen"
-                (click)="toggle(id)"
-                class="flex min-h-17 w-full text-left cursor-pointer items-center justify-between gap-3 py-2.5 pr-3 pl-3.5 -outline-offset-2 outline-on-accent hover:bg-on-accent/5 sm:pr-5"
-              >
-                <span class="min-w-0">
-                  <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-snug">
-                    @if (entry.handle) {
-                      <app-handle
-                        class="min-w-0 font-semibold break-words"
-                        [handle]="entry.handle"
-                      />
-                    } @else {
-                      <span class="font-semibold">{{ entry.title }}</span>
-                    }
-                    @if (entry.stamp; as stamp) {
-                      <span class="stamp" [class]="stamp.look">{{ stamp.text }}</span>
+    <div #rows class="passbook-rows">
+      @for (day of days(); track day.date) {
+        <section
+          class="money-columns grid grid-cols-[3.75rem_minmax(0,1fr)] border-on-accent/20 not-first:border-t"
+        >
+          <h3 class="sticky top-0 self-start py-3.5 text-center text-sm leading-tight">
+            <span class="block text-2xl leading-none font-bold">{{ day.date | date: 'd' }}</span>
+            {{ day.date | date: (isThisYear(day.date) ? 'MMM' : 'MMM y') }}
+          </h3>
+          <ul class="divide-y divide-on-accent/20 border-l-2 border-danger/40">
+            @for (entry of day.entries; track entry.movement.id) {
+              <li #row [class.just-printed]="justPrinted().has(entry.movement.id)">
+                @let id = entry.movement.id;
+                @let isOpen = slips().get(id) ?? false;
+                <button
+                  type="button"
+                  [attr.aria-expanded]="isOpen"
+                  (click)="toggle(id)"
+                  class="flex min-h-17 w-full text-left cursor-pointer items-center justify-between gap-3 py-2.5 pr-3 pl-3.5 -outline-offset-2 outline-on-accent hover:bg-on-accent/5 sm:pr-5"
+                >
+                  <span class="min-w-0">
+                    <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-snug">
+                      @if (entry.handle) {
+                        <app-handle
+                          class="min-w-0 font-semibold break-words"
+                          [handle]="entry.handle"
+                        />
+                      } @else {
+                        <span class="font-semibold">{{ entry.title }}</span>
+                      }
+                      @if (entry.stamp; as stamp) {
+                        <span class="stamp" [class]="stamp.look">{{ stamp.text }}</span>
+                      }
+                    </span>
+                    @if (entry.text) {
+                      <span class="block leading-snug text-on-accent/75">{{ entry.text }}</span>
                     }
                   </span>
-                  @if (entry.text) {
-                    <span class="block leading-snug text-on-accent/75">{{ entry.text }}</span>
-                  }
-                </span>
-                <span
-                  class="ml-auto shrink-0 text-xl font-bold tabular-nums"
-                  [class.text-received]="entry.moved && entry.sign === '+'"
-                  [class.text-on-accent/70]="!entry.moved"
-                  [class.line-through]="entry.movement.status === 'DECLINED'"
+                  <span
+                    class="ml-auto shrink-0 text-xl font-bold tabular-nums"
+                    [class.@3xl:mr-38]="entry.sign === '−'"
+                    [class.text-received]="entry.moved && entry.sign === '+'"
+                    [class.text-on-accent/70]="!entry.moved"
+                    [class.line-through]="entry.movement.status === 'DECLINED'"
+                  >
+                    <span class="@3xl:sr-only">{{ entry.moved ? entry.sign : '' }}</span>{{
+                      entry.movement.amount | rupees
+                    }}
+                  </span>
+                  <span class="fold-mark" aria-hidden="true"></span>
+                </button>
+                <div
+                  class="feed"
+                  [attr.inert]="isOpen ? null : ''"
+                  (transitionend)="scrollTo(row, rows)"
                 >
-                  {{ entry.moved ? entry.sign : '' }}{{ entry.movement.amount | rupees }}
-                </span>
-                <span class="fold-mark" aria-hidden="true"></span>
-              </button>
-              <div class="feed" [attr.inert]="isOpen ? null : ''">
-                <div>
-                  <div class="flow-root">
-                    @if (slips().has(id)) {
-                      <app-passbook-slip class="mr-3 mb-4 ml-3.5" [movement]="entry.movement" />
-                    }
+                  <div>
+                    <div class="flow-root">
+                      @if (slips().has(id)) {
+                        <app-passbook-slip
+                          class="mr-3 mb-4 ml-3.5 max-w-lg"
+                          [movement]="entry.movement"
+                        />
+                      }
+                    </div>
                   </div>
                 </div>
-              </div>
-            </li>
-          }
-        </ul>
-      </section>
-    } @empty {
-      <p class="border-t border-on-accent/20 px-5 py-8 text-lg">
-        {{ whenEmpty() }}
-      </p>
-    }
+              </li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        <p class="px-5 py-8 text-lg">
+          {{ whenEmpty() }}
+        </p>
+      }
+    </div>
 
     <ng-content select="[foot]" />
   `,
@@ -105,6 +120,16 @@ export class Passbook {
 
   /** Every row that was ever unfolded, and whether it still is: folding it again keeps its slip. */
   protected readonly slips = signal<ReadonlyMap<string, boolean>>(new Map());
+
+  /** A slip can unfold below the edge of rows that scroll. Its row stays in sight, however long it is. */
+  protected scrollTo(row: HTMLElement, rows: HTMLElement): void {
+    const edge = rows.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    const hidden = Math.min(bottom - edge.bottom, top - edge.top);
+    if (hidden > 0) {
+      rows.scrollBy({ top: hidden });
+    }
+  }
 
   protected toggle(id: string): void {
     this.slips.update((slips) => new Map(slips).set(id, !slips.get(id)));
