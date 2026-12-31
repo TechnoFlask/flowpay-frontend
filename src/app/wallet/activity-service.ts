@@ -42,23 +42,24 @@ interface FollowedActivity {
 const CHECK_EVERY_MS = 30_000;
 
 /**
- * The newest pages of the Customer's activity, kept up to date for as long as the component that calls
- * this exists. It always reads from the top, because a later page never shows what is new.
+ * The newest pages of the Customer's activity, or of one month of it (`2026-03`), kept up to date for as
+ * long as the component that calls this exists. It always reads from the top, because a later page never
+ * shows what is new.
  */
-export function followActivity(pages: Signal<number>): FollowedActivity {
+export function followActivity(pages: Signal<number>, month?: Signal<string>): FollowedActivity {
   const http = inject(HttpClient);
-  const page = (cursor?: string) =>
+  const page = (month?: string, cursor?: string) =>
     http.get<Page>('/api/v1/wallets/me/activity', {
-      params: { limit: PAGE_SIZE, ...(cursor && { cursor }) },
+      params: { limit: PAGE_SIZE, ...(month && { month }), ...(cursor && { cursor }) },
       headers: IN_BACKGROUND,
     });
 
   const resource = rxResource({
-    params: pages,
-    stream: ({ params: count }) =>
-      page().pipe(
+    params: () => ({ count: pages(), month: month?.() }),
+    stream: ({ params: { count, month } }) =>
+      page(month).pipe(
         expand(({ nextCursor }, index) =>
-          nextCursor && index + 1 < count ? page(nextCursor) : EMPTY,
+          nextCursor && index + 1 < count ? page(month, nextCursor) : EMPTY,
         ),
         reduce((all, next) => ({ ...next, items: [...all.items, ...next.items] })),
       ),

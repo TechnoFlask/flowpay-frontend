@@ -89,7 +89,7 @@ const LATEST = 5;
       <app-passbook class="mt-8" [activity]="latest()">
         <div class="flex items-baseline justify-between px-5 py-3.5">
           <h2 class="text-2xl font-bold tracking-tight">Passbook</h2>
-          @if (page.items.length > latest().length) {
+          @if (page.items.length) {
             <a
               routerLink="/activity"
               class="text-lg font-medium underline underline-offset-4 outline-on-accent"

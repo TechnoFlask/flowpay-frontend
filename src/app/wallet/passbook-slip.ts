@@ -55,7 +55,9 @@ interface TransferDetails {
       </a>
     }
 
-    <p class="mt-2 text-on-accent/75">{{ movement.occurredAt | date: 'd MMMM y, h:mm a' }}</p>
+    <p class="mt-2 text-on-accent/75">
+      {{ movement.occurredAt | date: 'd MMMM y, h:mm a' : '+0530' }}
+    </p>
     <p class="text-sm break-all text-on-accent/75">
       {{ movement.kind === 'TRANSFER' ? 'Payment' : 'Top-up' }} id
       <span class="select-all">{{ id() }}</span>

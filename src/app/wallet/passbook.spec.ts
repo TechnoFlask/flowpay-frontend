@@ -12,7 +12,7 @@ const paidYou: Activity = {
   status: 'COMPLETED',
   amount: inr('500.00'),
   counterpartyHandle: 'calm.mango.04821@flowpay',
-  occurredAt: '2026-12-30T12:00:00',
+  occurredAt: '2026-12-30T12:00:00+05:30',
 };
 const youPaid: Activity = { ...paidYou, direction: 'OUT' };
 const byCard: Activity = { ...paidYou, kind: 'FUNDING', counterpartyHandle: null };
@@ -30,7 +30,7 @@ describe('Passbook', () => {
   let gateway: HttpTestingController;
 
   beforeEach(() => {
-    vi.useFakeTimers({ now: new Date('2026-12-31T12:00:00'), toFake: ['Date'] });
+    vi.useFakeTimers({ now: new Date('2026-12-31T12:00:00+05:30'), toFake: ['Date'] });
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClientTesting()] });
     fixture = TestBed.createComponent(Passbook);
     page = fixture.nativeElement;
@@ -136,7 +136,7 @@ describe('Passbook', () => {
       unfold(paidYou);
       await answer({ note: 'Lunch' });
 
-      show({ ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00' }, { ...paidYou });
+      show({ ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00+05:30' }, { ...paidYou });
 
       expect(slip()).toContain('“Lunch”');
       expect(page.querySelectorAll('[aria-expanded=true]').length).toBe(1);
@@ -177,9 +177,9 @@ describe('Passbook', () => {
 
   it('writes each day once, and the year only when it is another one', () => {
     show(
-      { ...paidYou, id: 'a', occurredAt: '2026-12-31T09:00:00' },
-      { ...paidYou, id: 'b', occurredAt: '2026-12-31T08:00:00' },
-      { ...paidYou, id: 'c', occurredAt: '2025-01-02T08:00:00' },
+      { ...paidYou, id: 'a', occurredAt: '2026-12-31T09:00:00+05:30' },
+      { ...paidYou, id: 'b', occurredAt: '2026-12-31T08:00:00+05:30' },
+      { ...paidYou, id: 'c', occurredAt: '2025-01-02T08:00:00+05:30' },
     );
 
     const days = [...page.querySelectorAll('h3')].map((day) => day.textContent.trim());
@@ -187,9 +187,21 @@ describe('Passbook', () => {
     expect(page.querySelectorAll('li').length).toBe(3);
   });
 
+  it('starts a day at midnight in India, whatever clock the reader has', () => {
+    show(
+      { ...paidYou, id: 'after', occurredAt: '2026-11-30T18:30:00Z' },
+      { ...paidYou, id: 'before', occurredAt: '2026-11-30T18:29:59Z' },
+    );
+
+    const days = [...page.querySelectorAll('h3')].map((day) =>
+      day.textContent.replace(/\s+/g, ' ').trim(),
+    );
+    expect(days).toEqual(['1 Dec', '30 Nov']);
+  });
+
   it('prints only what is new, not what was there or what is older', () => {
-    const older = { ...paidYou, id: 'older', occurredAt: '2026-12-29T12:00:00' };
-    const newer = { ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00' };
+    const older = { ...paidYou, id: 'older', occurredAt: '2026-12-29T12:00:00+05:30' };
+    const newer = { ...paidYou, id: 'newer', occurredAt: '2026-12-31T11:00:00+05:30' };
     const printed = () => page.querySelectorAll('.just-printed').length;
 
     show(paidYou);

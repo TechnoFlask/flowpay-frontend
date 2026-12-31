@@ -10,6 +10,8 @@ export interface Wallet {
   /** `calm.mango.04821@flowpay` */
   handle: string;
   status: 'OPEN' | 'FROZEN' | 'CLOSED';
+  /** When it was opened: no money moved before this. */
+  provisionedAt: string;
   mainBalance: Money;
   /** Held back while a dispute is decided. */
   disputedBalance: Money;

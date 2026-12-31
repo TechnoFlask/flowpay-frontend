@@ -5,6 +5,13 @@ import { Rupees } from '../shared/rupees';
 import { Activity } from './activity-service';
 import { PassbookSlip } from './passbook-slip';
 
+const DATE_IN_INDIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** `2026-12-31`. The passbook keeps one clock, India's, as the backend does for where a month starts. */
+export function dayInIndia(instant: string | Date): string {
+  return DATE_IN_INDIA.format(new Date(instant));
+}
+
 /**
  * Movements of money, written like a bank passbook: dates in the margin, amounts on the right, and a
  * rubber stamp on whatever didn't simply go through. Every row unfolds a slip with the rest.
@@ -76,14 +83,20 @@ import { PassbookSlip } from './passbook-slip';
       </section>
     } @empty {
       <p class="border-t border-on-accent/20 px-5 py-8 text-lg">
-        Nothing here yet. Money you add, send or receive is written down here.
+        {{ whenEmpty() }}
       </p>
     }
+
+    <ng-content select="[foot]" />
   `,
 })
 export class Passbook {
   /** Newest first. */
   readonly activity = input.required<Activity[]>();
+
+  readonly whenEmpty = input(
+    'Nothing here yet. Money you add, send or receive is written down here.',
+  );
 
   protected readonly days = computed(() => byDay(this.activity()));
 
@@ -108,7 +121,7 @@ export class Passbook {
   }
 
   protected isThisYear(date: string): boolean {
-    return new Date(date).getFullYear() === new Date().getFullYear();
+    return date.slice(0, 4) === dayInIndia(new Date()).slice(0, 4);
   }
 }
 
@@ -124,9 +137,8 @@ interface Entry {
   moved: boolean;
 }
 
-/** Days as the reader's own clock has them. */
 function byDay(activity: Activity[]): { date: string; entries: Entry[] }[] {
-  const days = Map.groupBy(activity, ({ occurredAt }) => new Date(occurredAt).toDateString());
+  const days = Map.groupBy(activity, ({ occurredAt }) => dayInIndia(occurredAt));
   return [...days].map(([date, movements]) => ({ date, entries: movements.map(entryOf) }));
 }
 

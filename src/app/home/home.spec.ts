@@ -139,6 +139,18 @@ describe('Home', () => {
       expect(text()).not.toContain('not finished yet');
     });
 
+    it('leads to the full passbook, with its totals, from the first row on', async () => {
+      await open([topUp('one', 'COMPLETED')]);
+
+      expect(link('See all')).toBe('/activity');
+    });
+
+    it('has nothing to open while it is empty', async () => {
+      await open([]);
+
+      expect(link('See all')).toBeUndefined();
+    });
+
     it('fails alone: the balance and the buttons stay', async () => {
       await open(undefined);
 
