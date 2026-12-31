@@ -1,0 +1,19 @@
+# The one address the browser knows. It serves the web app's files and passes everything else on.
+:80 {
+	# The gateway's paths, the same four as in proxy.conf.json.
+	@gateway path /api/* /oauth2/* /login/oauth2/* /logout
+
+	handle @gateway {
+		reverse_proxy gateway-service:8080
+	}
+
+	handle {
+		root * /srv
+		encode
+		# Ask each time whether a file changed, so a new build shows at once.
+		header Cache-Control no-cache
+		# /send and /activity are pages inside the app, not files.
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,8 @@
+# Made again inside the image, or not needed there. .env holds your own keys.
+.angular
+.env
+.git
+dist
+e2e
+node_modules
+test-results
