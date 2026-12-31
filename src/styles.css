@@ -486,6 +486,30 @@
 }
 
 /* How much, as a stroke of ink under an amount. A very small one can still be seen. */
+/* Two facing pages where there is room for both, and the fold between them. */
+@utility open-ledger {
+  @container (width >= 48rem) {
+    background: linear-gradient(
+      to right,
+      transparent 46%,
+      rgb(20 34 59 / 0.22) 50%,
+      rgb(20 34 59 / 0.1) 50.1%,
+      transparent 53%
+    );
+  }
+}
+
+/* The right page's own dates: a copy, only there while it is a page of its own. */
+@utility right-page {
+  @container (width < 48rem) {
+    @apply hidden;
+  }
+}
+
+@utility ledger-date {
+  @apply border-r-2 border-danger/40 px-0.5 py-3 text-center text-sm leading-tight font-bold;
+}
+
 @utility ink-bar {
   @apply mt-1.5 block h-2 min-w-1 rounded-r-sm rounded-l-xs;
 

@@ -22,6 +22,10 @@ const SUMMARY: Summary = {
   now: { wallets: 1234, walletsThisMonth: 28 },
 };
 
+/** The totals on top of each page. */
+const SUMS = 'thead app-figure';
+const TOTALS = ['₹19,515.30 31 top-ups', '₹4,200.00 1 payment'];
+
 const URL = '/api/v1/admin/summary?days=31';
 
 describe('Admin', () => {
@@ -42,7 +46,9 @@ describe('Admin', () => {
 
   const page = () => harness.routeNativeElement!;
   /** What it says, with a space between its parts. */
-  function textOf(element: Element): string {
+  function textOf(original: Element): string {
+    const element = original.cloneNode(true) as Element;
+    element.querySelectorAll('[aria-hidden]').forEach((copy) => copy.remove());
     const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let all = '';
     while (texts.nextNode()) {
@@ -50,7 +56,11 @@ describe('Admin', () => {
     }
     return all.replace(/\s+/g, ' ').trim();
   }
-  const words = (selector: string) => [...page().querySelectorAll(selector)].map(textOf);
+  /** Without what only repeats something for the eye, such as the right page's dates. */
+  const words = (selector: string) =>
+    [...page().querySelectorAll(selector)]
+      .filter((element) => !element.closest('[aria-hidden]'))
+      .map(textOf);
 
   async function open(url: string) {
     await harness.navigateByUrl(url);
@@ -80,7 +90,36 @@ describe('Admin', () => {
       '30 Dec ₹6,505.10 12 top-ups ₹4,200.00 1 payment',
       '29 Dec Nothing Nothing',
     ]);
-    expect(words('tfoot td')).toEqual(['₹19,515.30', '₹4,200.00']);
+    expect(words('thead tr + tr td')).toEqual(TOTALS);
+  });
+
+  it('writes quiet days in a row on one line, but never today', async () => {
+    await open('/admin');
+    await answer({
+      ...SUMMARY,
+      days: [
+        day('2026-12-29', [], []),
+        day('2026-12-30', [], []),
+        day('2026-12-31', inr('5.00', 1), []),
+        day('2027-01-01', [], []),
+        day('2027-01-02', [], []),
+        day('2027-01-03', [], [], true),
+      ],
+    });
+
+    expect(words('tbody tr')).toEqual([
+      '3 Jan so far Nothing Nothing',
+      '1–2 Jan 2 quiet days 2 quiet days',
+      '31 Dec ₹5.00 1 top-up Nothing',
+      '29–30 Dec 2 quiet days 2 quiet days',
+    ]);
+  });
+
+  it('names both months when the quiet days run from one into the next', async () => {
+    await open('/admin');
+    await answer({ ...SUMMARY, days: [day('2026-12-31', [], []), day('2027-01-01', [], [])] });
+
+    expect(words('tbody th')).toEqual(['31 Dec – 1 Jan']);
   });
 
   it('draws every bar to the same scale', async () => {
@@ -103,7 +142,7 @@ describe('Admin', () => {
       ],
     });
 
-    expect(words('tfoot td')).toEqual(['₹9,00,71,99,25,47,409.95', '₹0.30']);
+    expect(words(SUMS)).toEqual(['₹9,00,71,99,25,47,409.95', '₹0.30']);
   });
 
   it('has the wallets on its cover: all of them, and those of this month', async () => {
@@ -121,7 +160,7 @@ describe('Admin', () => {
     });
 
     expect(words('tbody tr')).toEqual(['31 Dec so far Nothing Nothing']);
-    expect(words('tfoot td')).toEqual(['₹0.00', '₹0.00']);
+    expect(words(SUMS)).toEqual(['₹0.00', '₹0.00']);
   });
 
   it('shows as many days as the address says, without asking again', async () => {
@@ -132,11 +171,11 @@ describe('Admin', () => {
     await answer({ ...SUMMARY, days });
     expect(words('[aria-current]')).toEqual(['7 days']);
     expect(words('tbody th')[0]).toBe('31 Dec');
-    expect(words('tfoot td')[0]).toBe('₹7.00');
+    expect(words(SUMS)[0]).toBe('₹7.00');
 
     await open('/admin?days=31');
     expect(words('[aria-current]')).toEqual(['31 days']);
-    expect(words('app-daybook-days:not(.page-turns-away) tfoot td')[0]).toBe('₹31.00');
+    expect(words(`app-daybook-days:not(.page-turns-away) ${SUMS}`)[0]).toBe('₹31.00');
 
     await open('/admin?days=9999');
     expect(words('[aria-current]')).toEqual(['7 days']);
@@ -163,7 +202,7 @@ describe('Admin', () => {
         ...SUMMARY,
         days: [first, second, { ...today, transfers: inr('100.00', 1) }],
       });
-      expect(printed()).toEqual(['₹100.00', '₹4,300.00']);
+      expect(printed()).toEqual(['₹4,300.00', '₹100.00']);
     });
 
     it('does so in the background, so that the login still ends', async () => {
@@ -194,7 +233,7 @@ describe('Admin', () => {
       await answer('failed');
 
       expect(words('[role=alert]')[0]).toContain("We couldn't refresh the daybook");
-      expect(words('tfoot td')).toEqual(['₹19,515.30', '₹4,200.00']);
+      expect(words('thead tr + tr td')).toEqual(TOTALS);
 
       click('Try again');
       await answer(SUMMARY);

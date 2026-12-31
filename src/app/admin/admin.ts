@@ -13,7 +13,7 @@ const RANGES = [7, 31];
 @Component({
   selector: 'app-admin',
   imports: [DatePipe, DaybookDays, Figure, LoadFailed, Loading, RouterLink],
-  host: { class: 'mx-auto block max-w-3xl py-8 sm:py-12' },
+  host: { class: 'mx-auto block max-w-5xl py-8 sm:py-12' },
   template: `
     @let latest = book.summary();
     <article class="book">
