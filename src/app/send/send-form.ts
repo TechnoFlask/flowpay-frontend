@@ -1,5 +1,6 @@
 import { Component, ElementRef, effect, inject, input, viewChild } from '@angular/core';
 import { FormField, FormRoot } from '@angular/forms/signals';
+import { AmountField } from '../shared/amount-field';
 import { FieldError, showsError } from '../shared/field-error';
 import { Handle } from '../shared/handle';
 import { SendService } from './send-service';
@@ -7,7 +8,7 @@ import { SendService } from './send-service';
 /** The slip, still being written: how much, and to whom. */
 @Component({
   selector: 'app-send-form',
-  imports: [FieldError, FormField, FormRoot, Handle],
+  imports: [AmountField, FieldError, FormField, FormRoot, Handle],
   host: { class: 'block' },
   template: `
     <h1 class="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Send money</h1>
@@ -19,23 +20,7 @@ import { SendService } from './send-service';
         </p>
       }
 
-      <label for="amount" class="sr-only">Amount in rupees</label>
-      <div
-        class="slip-line flex text-5xl leading-tight font-bold tracking-tight tabular-nums sm:text-6xl"
-      >
-        <span aria-hidden="true">₹</span>
-        <input
-          id="amount"
-          class="slip-input"
-          placeholder="0"
-          autocomplete="off"
-          inputmode="decimal"
-          aria-describedby="amount-error"
-          [attr.aria-invalid]="showsError(form.amount)"
-          [formField]="form.amount"
-        />
-      </div>
-      <app-field-error id="amount-error" label="Amount" [field]="form.amount" />
+      <app-amount-field [field]="form.amount" />
 
       <label for="recipientHandle" class="mt-6 block text-lg opacity-70">
         to<span class="sr-only"> this handle</span>

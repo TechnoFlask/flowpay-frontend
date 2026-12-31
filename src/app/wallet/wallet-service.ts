@@ -13,7 +13,13 @@ export interface Wallet {
   mainBalance: Money;
   /** Held back while a dispute is decided. */
   disputedBalance: Money;
-  limits: { outflow: { limit: Money; remaining: Money } };
+  limits: { outflow: WindowLimit; funding: WindowLimit; fundingMaximum: Money };
+}
+
+/** Over any 24 hours. */
+interface WindowLimit {
+  limit: Money;
+  remaining: Money;
 }
 
 /**

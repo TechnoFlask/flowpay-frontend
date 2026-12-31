@@ -58,6 +58,11 @@
   @apply mt-1.5 block h-12 w-full rounded-xl border border-quiet bg-page px-4 text-lg aria-invalid:border-danger;
 }
 
+/* What a payment slip lies on. Navy in light mode too, so everything on it has its dark-mode colours. */
+@utility desk {
+  @apply grid gap-12 rounded-3xl bg-panel px-4 py-8 text-on-panel scheme-dark sm:p-12 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:p-16;
+}
+
 /* A payment slip: sand paper in light and dark, torn off along the bottom. */
 @utility slip {
   @apply rounded-t-2xl bg-accent px-5 pt-7 pb-10 text-on-accent scheme-light sm:px-9 sm:pt-9 sm:pb-12;

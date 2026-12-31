@@ -40,9 +40,15 @@ const COPY = 'Copy handle';
       @case ('OPEN') {
         <a
           routerLink="/send"
-          class="mt-5 inline-block rounded-xl bg-button px-8 py-3 text-lg font-semibold text-on-button hover:opacity-90"
+          class="mt-5 mr-3 inline-block rounded-xl bg-button px-8 py-3 text-lg font-semibold text-on-button hover:opacity-90"
         >
           Send money
+        </a>
+        <a
+          routerLink="/top-ups"
+          class="mt-5 inline-block rounded-xl bg-card px-8 py-3 text-lg font-semibold hover:opacity-90"
+        >
+          Add money
         </a>
         <p class="mt-4 px-2 text-quiet">
           Sending limit for any 24 hours: {{ wallet.limits.outflow.remaining | rupees }} left of

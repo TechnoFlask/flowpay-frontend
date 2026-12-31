@@ -1,0 +1,133 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
+import { LiveChanges } from '../core/live-changes';
+import { TopUpPage } from './top-up';
+
+const TOP_UP = '/api/v1/top-ups/top-up-1';
+const WALLET = '/api/v1/wallets/me';
+
+describe('TopUpPage', () => {
+  let fixture: ComponentFixture<TopUpPage>;
+  let gateway: HttpTestingController;
+  let changes: Subject<void>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    changes = new Subject();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: LiveChanges, useValue: { changes } },
+      ],
+    });
+    fixture = TestBed.createComponent(TopUpPage);
+    fixture.componentRef.setInput('id', 'top-up-1');
+    gateway = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function pass(seconds: number) {
+    await vi.advanceTimersByTimeAsync(seconds * 1000);
+    fixture.detectChanges();
+  }
+
+  async function answer(topUp: object, status = 200) {
+    const body = { id: 'top-up-1', amount: { amount: '500.00', currency: 'INR' }, ...topUp };
+    gateway.expectOne(TOP_UP).flush(body, { status, statusText: 'answer' });
+    await pass(0);
+  }
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent;
+
+  it.each([
+    ['CREATED', 'Getting your card payment ready.'],
+    ['AWAITING_PAYMENT', 'Waiting for your card payment.'],
+    ['PAID', 'Adding it to your wallet now.'],
+    ['REFUNDING', "We're returning the money."],
+  ])('%s: says so, and checks every 5 seconds', async (state, message) => {
+    await answer({ state });
+    expect(text()).toContain('₹500.00');
+    expect(text()).toContain(message);
+    expect(text()).not.toContain('Add money again');
+
+    await pass(5);
+    await answer({ state });
+    await pass(5);
+    gateway.expectOne(TOP_UP);
+  });
+
+  it.each([
+    ['FUNDED', "It's in your wallet."],
+    ['CANCELLED', "Your card wasn't charged."],
+    ['REFUSED', "Your card wasn't charged."],
+    ['FAILED', 'quote top-up-1'],
+    ['REFUNDED', 'Returned to your card'],
+    ['REFUNDED_MANUALLY', 'Returned to your card'],
+    ['REFUND_FAILED', 'quote top-up-1'],
+    ['REFUND_NEEDS_ATTENTION', 'quote top-up-1'],
+    ['DISPUTED', 'the money is on hold'],
+  ])('%s: says so, and stops checking', async (state, message) => {
+    await answer({ state });
+    expect(text()).toContain(message);
+    expect(text()).toContain('Add money again');
+
+    await pass(60);
+    gateway.expectNone(TOP_UP);
+  });
+
+  it('says why the wallet did not take the money', async () => {
+    await answer({ state: 'REFUNDED', walletDeclineReason: 'WALLET_BALANCE_CAP_EXCEEDED' });
+
+    expect(text()).toContain("Your wallet can't hold that much.");
+  });
+
+  it('never calls charged money added, until it is', async () => {
+    gateway.match(WALLET);
+    await answer({ state: 'PAID' });
+    expect(text()).toContain('Payment received');
+    expect(text()).not.toContain("It's in your wallet.");
+    gateway.expectNone(WALLET);
+
+    changes.next();
+    fixture.detectChanges();
+    await answer({ state: 'FUNDED' });
+    expect(text()).toContain("It's in your wallet.");
+  });
+
+  it('keeps showing the last state while it cannot be loaded', async () => {
+    await answer({ state: 'PAID' });
+    await pass(5);
+    await answer({}, 503);
+    expect(text()).toContain('Payment received');
+
+    await pass(5);
+    await answer({ state: 'FUNDED' });
+    expect(text()).toContain("It's in your wallet.");
+  });
+
+  it('keeps trying when it cannot be loaded at all', async () => {
+    await answer({}, 503);
+    expect(text()).toContain("We couldn't load this top-up");
+
+    await pass(5);
+    await answer({ state: 'PAID' });
+    expect(text()).toContain('Payment received');
+  });
+
+  it("says when there is none, or when it is someone else's", async () => {
+    await answer({}, 404);
+
+    expect(text()).toContain("There's no top-up here");
+    await pass(60);
+    gateway.expectNone(TOP_UP);
+  });
+
+  it('checks in the background, so it never keeps a login alive', () => {
+    expect(gateway.expectOne(TOP_UP).request.headers.has('X-Background')).toBe(true);
+  });
+});

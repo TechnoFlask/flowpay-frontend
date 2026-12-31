@@ -29,6 +29,20 @@ export const routes: Routes = [
     canMatch: [isLoggedIn, sendAdminsToTheirPage],
     loadComponent: () => import('./send/send').then((file) => file.Send),
   },
+  {
+    path: 'top-ups',
+    canMatch: [isLoggedIn, sendAdminsToTheirPage],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./top-up/top-up-form').then((file) => file.TopUpForm),
+      },
+      {
+        path: ':id',
+        loadComponent: () => import('./top-up/top-up').then((file) => file.TopUpPage),
+      },
+    ],
+  },
   { path: '', pathMatch: 'full', component: Welcome },
   { path: '**', redirectTo: '' },
 ];

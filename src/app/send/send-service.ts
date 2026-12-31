@@ -9,8 +9,10 @@ import {
   required,
   submit,
 } from '@angular/forms/signals';
-import { Observable, firstValueFrom, retry, throwError, timer } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { problemCode } from '../core/latest';
+import { LONGEST_WAIT_MS, sendAgain } from '../core/send-again';
+import { AMOUNT } from '../shared/amount-field';
 import { fieldErrors } from '../shared/field-errors';
 import { Money, rupees } from '../shared/rupees';
 import { Payment, UnfinishedPayment } from '../wallet/unfinished-payment';
@@ -50,13 +52,6 @@ const NOTHING_YET = { recipientHandle: '', amount: '', note: '' };
 
 /** The same rules as the backend's, except that `@flowpay` may be left out. */
 const HANDLE = /^\s*[a-z0-9.]{3,32}(@flowpay)?\s*$/i;
-const AMOUNT = /^\s*(?!0+(\.0+)?\s*$)(0|[1-9]\d{0,11})(\.\d{1,2})?\s*$/;
-
-/** Longer than the gateway waits for an answer (15 s). */
-const LONGEST_WAIT_MS = 20_000;
-
-/** The gateway takes 10 payments a minute, so not too many. */
-const SEND_AGAIN_AFTER_MS = [2000, 4000, 8000];
 
 /** Sending money: a form, a review, and an answer. One of these lives as long as the page is open. */
 @Service({ autoProvided: false })
@@ -176,15 +171,8 @@ export class SendService {
         timeout: LONGEST_WAIT_MS,
       })
       .pipe(
-        retry({
-          count: SEND_AGAIN_AFTER_MS.length,
-          delay: (error: HttpErrorResponse, attempt) => {
-            if (!isNoAnswer(error)) {
-              return throwError(() => error);
-            }
-            this.currentStep.set({ ...review, problem: 'processing' });
-            return timer(SEND_AGAIN_AFTER_MS[attempt - 1]);
-          },
+        sendAgain({
+          onNoAnswer: () => this.currentStep.set({ ...review, problem: 'processing' }),
         }),
         takeUntilDestroyed(this.destroyRef),
       );
@@ -221,11 +209,6 @@ export class SendService {
 
 export function mayHavePaid(problem: Problem | undefined): boolean {
   return problem !== undefined && problem !== 'busy';
-}
-
-/** The connection broke, it took too long, or the backend is in trouble: worth asking again. */
-function isNoAnswer({ status }: HttpErrorResponse): boolean {
-  return status === 0 || status >= 500;
 }
 
 function toPayment({ recipientHandle, amount, note }: typeof NOTHING_YET): Payment {
