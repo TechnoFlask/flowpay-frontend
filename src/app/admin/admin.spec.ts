@@ -33,6 +33,7 @@ describe('Admin', () => {
   let gateway: HttpTestingController;
 
   beforeEach(async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'admin', component: Admin }], withComponentInputBinding()),
@@ -175,7 +176,8 @@ describe('Admin', () => {
 
     await open('/admin?days=31');
     expect(words('[aria-current]')).toEqual(['31 days']);
-    expect(words(`app-daybook-days:not(.page-turns-away) ${SUMS}`)[0]).toBe('₹31.00');
+    expect(words(SUMS)[0]).toBe('₹31.00');
+    expect(words('tbody th').at(-1)).toBe('1 Dec');
 
     await open('/admin?days=9999');
     expect(words('[aria-current]')).toEqual(['7 days']);

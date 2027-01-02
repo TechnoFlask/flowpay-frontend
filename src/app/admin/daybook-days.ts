@@ -1,19 +1,30 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  input,
+  viewChild,
+} from '@angular/core';
 import { fromPaise, paise, rupees } from '../shared/rupees';
 import { Figure } from '../shared/figure';
 import { Day, Total } from './summary-service';
 
+/** As long as `row-leaves` in styles.css. */
+const ROLL = { duration: 600, easing: 'ease-in-out' };
+
 /**
  * The daybook lying open: money added on the left page and money sent on the right, each with its total
  * on top and a line for each day. Without the room for two pages, it is one, with a single date column.
+ * For more days it rolls out further, and for fewer it rolls back up.
  */
 @Component({
   selector: 'app-daybook-days',
   imports: [DatePipe, Figure, NgTemplateOutlet],
   host: { class: 'block' },
   template: `
-    <div class="passbook">
+    <div #paper class="passbook">
       <table class="open-ledger w-full table-fixed text-left">
         <thead>
           <tr class="bg-on-accent/5 text-sm">
@@ -40,9 +51,12 @@ import { Day, Total } from './summary-service';
             }
           </tr>
         </thead>
-        <tbody>
+        <tbody #rows>
           @for (line of lines(); track line.day) {
-            <tr class="align-top not-first:border-t not-first:border-on-accent/20">
+            <tr
+              animate.leave="row-leaves"
+              class="align-top not-first:border-t not-first:border-on-accent/20"
+            >
               <th scope="row" class="ledger-date">
                 <ng-container [ngTemplateOutlet]="date" />
               </th>
@@ -133,6 +147,29 @@ export class DaybookDays {
       'payment',
     ),
   ]);
+
+  private readonly paper = viewChild.required<ElementRef<HTMLElement>>('paper');
+  private readonly rows = viewChild.required<ElementRef<HTMLTableSectionElement>>('rows');
+  private linesBefore = 0;
+
+  constructor() {
+    afterRenderEffect(() => {
+      const before = this.linesBefore;
+      const now = (this.linesBefore = this.lines().length);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (before && before !== now && !calm) {
+        // Rows that leave are still there, at the end.
+        const height = [this.heightOf(before), this.heightOf(now)];
+        this.paper().nativeElement.animate({ height }, ROLL);
+      }
+    });
+  }
+
+  /** From the top of the page to the end of this many lines. */
+  private heightOf(lines: number): string {
+    const last = this.rows().nativeElement.rows[lines - 1];
+    return `${last.offsetTop + last.offsetHeight}px`;
+  }
 }
 
 /** Days in a row when nothing happened go together. Not today, which isn't over. */

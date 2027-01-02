@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, linkedSignal } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LoadFailed } from '../shared/load-failed';
 import { Loading } from '../shared/loading';
@@ -73,13 +73,7 @@ const RANGES = [7, 31];
 
       @if (latest.value; as summary) {
         <div class="book-pages">
-          @for (range of [shown()]; track range) {
-            <app-daybook-days
-              [animate.enter]="turn() === 'shorter' ? 'page-turns-back' : ''"
-              [animate.leave]="turn() === 'longer' ? 'page-turns-away' : 'page-stays'"
-              [days]="summary.days.slice(-range)"
-            />
-          }
+          <app-daybook-days [days]="summary.days.slice(-shown())" />
         </div>
       } @else if (latest.state === 'failed') {
         <app-load-failed
@@ -108,11 +102,6 @@ export class Admin {
   protected readonly shown = computed(
     () => RANGES.find((range) => String(range) === this.days()) ?? RANGES[0],
   );
-  /** Which way the page turns: the shorter one lies on top. */
-  protected readonly turn = linkedSignal<number, 'longer' | 'shorter' | undefined>({
-    source: this.shown,
-    computation: (now, before) => before && (now > before.source ? 'longer' : 'shorter'),
-  });
 
   private readonly summary = computed(() => this.book.summary().value);
   /** When the numbers on the page came in. */

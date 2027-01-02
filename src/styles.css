@@ -623,6 +623,13 @@
   @apply border-r-2 border-danger/40 px-0.5 py-3 text-center text-sm leading-tight font-bold;
 }
 
+/* Nothing moves: it lies there until the page has rolled up over it. */
+@utility row-leaves {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-stays 0.6s;
+  }
+}
+
 @utility ink-bar {
   @apply mt-1.5 block h-2 min-w-1 rounded-r-sm rounded-l-xs;
 
