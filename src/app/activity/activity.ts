@@ -76,12 +76,7 @@ import { ActivityMonth } from './month';
       </div>
     </article>
 
-    <a
-      routerLink="/"
-      class="mt-6 inline-block rounded-xl bg-card px-6 py-3 text-lg font-semibold hover:opacity-90"
-    >
-      Back home
-    </a>
+    <a routerLink="/" class="ribbon">Back home</a>
   `,
 })
 export class ActivityPage {

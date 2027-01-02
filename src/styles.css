@@ -473,6 +473,26 @@
   }
 }
 
+/* The bookmark sewn into the spine. Its end hangs out below the book, and comes out further when pulled. */
+@utility ribbon {
+  @apply mb-3 ml-8 inline-block px-6 pt-4 pb-9 text-lg font-semibold text-[#fbeecb] -outline-offset-4 outline-[#fbeecb] hover:mb-0 hover:pt-7 focus-visible:mb-0 focus-visible:pt-7 sm:ml-14;
+  /* Darker at the top, in the shade of the book, and stitched along both sides. */
+  background:
+    linear-gradient(rgb(0 0 0 / 0.45), transparent 0.9rem),
+    repeating-linear-gradient(rgb(251 238 203 / 0.5) 0 0.35rem, transparent 0.35rem 0.65rem) 0.45rem
+      0 / 1px 100% no-repeat,
+    repeating-linear-gradient(rgb(251 238 203 / 0.5) 0 0.35rem, transparent 0.35rem 0.65rem)
+      calc(100% - 0.45rem) 0 / 1px 100% no-repeat,
+    #8a2b3a;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.1rem), 0 100%);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      padding-top 0.25s ease-out,
+      margin-bottom 0.25s ease-out;
+  }
+}
+
 /* Pressed into the cover in gold. */
 @utility foil-seal {
   @apply grid size-16 shrink-0 place-items-center rounded-full border-4 border-double border-accent text-3xl font-bold text-accent sm:size-20 sm:text-4xl;
